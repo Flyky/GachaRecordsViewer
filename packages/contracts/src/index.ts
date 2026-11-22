@@ -112,6 +112,7 @@ export interface MiyousheQrSession {
   id: string;
   status: 'creating' | 'waiting' | 'scanned' | 'confirming' | 'confirmed' | 'cancelled' | 'expired' | 'verification_required' | 'failed';
   expiresAt: string; pollAfterMs: number; communityAccountId?: string; code?: string;
+  failure?: { stage: string; upstreamCode?: number };
 }
 export interface MiyousheQrResponse { session: MiyousheQrSession }
 export interface MiyousheQrCreateResponse extends MiyousheQrResponse { qrUrl: string }

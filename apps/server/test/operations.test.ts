@@ -19,9 +19,10 @@ describe('owned check-in batches and wish-link import', () => {
   const response = (data: unknown, retcode = 0) => new Response(JSON.stringify({ retcode, data }));
   const transport: Transport = async (upstream, init) => {
     const body = init.body ? JSON.parse(String(init.body)) as Record<string, string> : {};
-    const cookie = new Headers(init.headers).get('cookie') ?? '', accountId = /account_id=(\d+)/.exec(cookie)?.[1];
-    if (upstream.pathname.endsWith('getCookieAccountInfoBySToken')) {
-      const id = upstream.searchParams.get('stoken')!.replace('s-', ''); return response({ uid: id, cookie_token: `cookie-${id}` });
+    const cookie = new Headers(init.headers).get('cookie') ?? '', accountId = /account_id_v2=(\d+)/.exec(cookie)?.[1];
+    if (upstream.pathname.endsWith('/exchange')) {
+      const data = JSON.parse(String(init.body)), id = data.src_token.token.replace('s-', '');
+      return response({ user_info: { aid: id }, token: { token_type: data.dst_token_type, token: `cookie-${id}` } });
     }
     if (upstream.pathname.endsWith('getUserGameRolesByCookie')) return response({ list: accountId === '12345' ? [
       { game_biz: 'hk4e_cn', game_uid: '123456789', region: 'cn_gf01' }, { game_biz: 'hk4e_cn', game_uid: '523456789', region: 'cn_qd01' },

@@ -13,6 +13,7 @@ interface Entry {
   device: DeviceContext; controller: AbortController; ticket?: QrTicket; target?: CommunityTarget;
   nextPoll: number; polls: number; inFlight: boolean; committing: boolean; finishedAt?: number;
   communityAccountId?: string; code?: string;
+  failure?: MiyousheQrSession['failure'];
 }
 const active = (entry: Entry) => ['creating', 'waiting', 'scanned', 'confirming'].includes(entry.status);
 const interval = 2000, lifetime = 180000, retention = 300000, maxPolls = 90, capacity = 128;
@@ -34,7 +35,8 @@ export function qrService(community: ReturnType<typeof communityService>, option
   function view(entry: Entry): MiyousheQrSession {
     return { id: entry.id, status: entry.status, expiresAt: new Date(entry.expiresAt).toISOString(),
       pollAfterMs: active(entry) ? Math.max(entry.inFlight ? interval : 0, entry.nextPoll - now(), 0) : 0,
-      ...(entry.communityAccountId ? { communityAccountId: entry.communityAccountId } : {}), ...(entry.code ? { code: entry.code } : {}) };
+      ...(entry.communityAccountId ? { communityAccountId: entry.communityAccountId } : {}), ...(entry.code ? { code: entry.code } : {}),
+      ...(entry.failure ? { failure: entry.failure } : {}) };
   }
   function owned(owner: string, sessionHash: string, id: string) {
     cleanup(); const entry = entries.get(id);
@@ -47,6 +49,9 @@ export function qrService(community: ReturnType<typeof communityService>, option
   }
   function failed(entry: Entry, error: unknown) {
     if (!active(entry)) return;
+    if (error instanceof ProbeError) entry.failure = { stage: error.stage,
+      ...(error.upstreamCode === undefined ? {} : { upstreamCode: error.upstreamCode }) };
+    else entry.failure = { stage: entry.status === 'confirming' ? 'saveAuthorization' : 'queryQr' };
     const code = error instanceof ProbeError ? `MIYOUSHE_${error.code.toUpperCase()}`
       : error instanceof ApiError || error instanceof CommunityError ? error.code : 'QR_FAILED';
     finish(entry, code === 'QR_EXPIRED' || code === 'MIYOUSHE_EXPIRED' ? 'expired'

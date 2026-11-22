@@ -50,7 +50,7 @@
 stuid=<米游社账号ID>; stoken=<实际SToken>; mid=<实际mid>;
 ```
 
-也可能同时包含 `ltuid`、`ltoken`、`account_id`、`cookie_token` 或 v2 命名字段。直接粘贴本人导出的完整内容，由应用识别实际版本；不要把其他账号的字段混在一起，也不要凭空改字段名。
+也接受 `ltuid_v2`、`ltoken_v2`、`account_id_v2`、`cookie_token_v2` 命名字段。V2 网页凭证还必须包含同账号的 `mid`，可由 `account_mid_v2` 或 `ltmid_v2` 提供；别名值不一致时拒绝导入。旧字段名仅保留输入兼容，不会把旧 Token 改名后当作 V2；有有效 SToken 时会通过官方换票接口取得新凭证。不要把其他账号的字段混在一起。
 
 如果导出结果不含 SToken，回到外部工具检查登录方式及当前凭证能力，不要把 LToken 的值改名为 SToken。
 

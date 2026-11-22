@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import { NButton } from 'naive-ui';
 import type { MiyousheQrCreateResponse, MiyousheQrResponse, MiyousheQrSession } from '@gacha/contracts';
 import { ApiError, userRequest, userSession } from '../auth.js';
-import { communityError, qrActive, qrLabel } from '../community.js';
+import { communityError, qrActive, qrLabel, qrError } from '../community.js';
 import { appUrl } from '../base.js';
 const props = defineProps<{ targetId?: string; targetIdentity?: string }>();
 const emit = defineEmits<{ authorized: [id: string]; close: [] }>();
@@ -119,7 +119,7 @@ onUnmounted(() => { active = false; generation++; stop(); globalThis.clearInterv
       class="feedback"
       :class="{ error: session.status === 'failed' || session.status === 'verification_required' }"
     >
-      {{ communityError(session.code) }}
+      {{ qrError(session) }}
     </p>
     <p
       v-if="error"

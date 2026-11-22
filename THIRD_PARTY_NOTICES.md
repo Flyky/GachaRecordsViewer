@@ -78,6 +78,10 @@ The Miyoushe provider implements protocol behavior and parameters researched fro
 [BTMuli/TeyvatGuide](https://github.com/BTMuli/TeyvatGuide), commit
 `72c3f371673e40cf0c2153535ddddafd24462fbc`, especially:
 
+R28 additionally researched V2 passport exchange and web credential handling in
+`cce4ad5836c94f472b560b394bb3a875a1d8261e` (2026-11-21), especially
+`src/request/passportReq.ts` and `src/utils/account/accountCookie.ts`.
+
 - `src/request/passportReq.ts`
 - `src/request/takumiReq.ts`
 - `src/request/hk4eReq.ts`

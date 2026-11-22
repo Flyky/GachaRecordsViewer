@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { GenshinTopupClient } from '../src/miyoushe/topup.js';
 import { ProbeError } from '../src/miyoushe/errors.js';
 import type { Transport } from '../src/miyoushe/client.js';
-const session = { accountId: '12345', cookieToken: 'synthetic-private-cookie' }, role = { uid: '123456789', region: 'cn_gf01' as const, nickname: '合成角色' };
+const session = { accountId: '12345', mid: 'fixture-mid', cookieToken: 'synthetic-private-cookie' }, role = { uid: '123456789', region: 'cn_gf01' as const, nickname: '合成角色' };
 const goods = { id: 'synthetic_goods', name: '合成商品', amount: 3000, currency: 'CNY' as const, tier: 'Tier_5', available: true, description: '' };
 const response = (data: unknown) => new Response(JSON.stringify({ retcode: 0, data }));
 const payment = { orderNo: '1234567890123456789', jwt: 'synthetic-private-jwt', qrUrl: null, expiresAt: null };
@@ -10,6 +10,11 @@ it('reads live goods, creates one signed business order, obtains a native code a
   const calls: string[] = [];
   const transport: Transport = async (url, init) => {
     calls.push(url.pathname); const headers = new Headers(init.headers);
+    if (!headers.has('x-rpc-payment_token')) {
+      expect(headers.get('cookie')).toContain('cookie_token_v2=synthetic-private-cookie;');
+      expect(headers.get('cookie')).toContain('account_mid_v2=fixture-mid;');
+      if (url.hostname === 'topup-api-sdk.mihoyo.com') expect(headers.get('cookie')).toContain('cookie_token=synthetic-private-cookie;');
+    }
     if (url.pathname.endsWith('getUserGameRolesByCookie')) return response({ list: [
       { game_biz: 'hk4e_cn', game_uid: role.uid, region: 'cn_gf01', nickname: role.nickname },
       { game_biz: 'hk4e_cn', game_uid: '523456789', region: 'cn_qd01' },

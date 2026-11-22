@@ -164,7 +164,7 @@ describe('safe failures', () => {
 
 describe('identity, role and history boundaries', () => {
   it('requires matching account identity when exchanging cookie token', async () => {
-    const { client } = setup([{ data: { uid: '987654321', cookie_token: 'private-cookie' } }]);
+    const { client } = setup([{ data: { user_info: { aid: '987654321' }, token: { token_type: 4, token: 'private-cookie' } } }]);
     expect(await safeFailure(client.getCookieToken(credentials))).toMatchObject({ code: 'role_mismatch' });
   });
 
@@ -174,7 +174,7 @@ describe('identity, role and history boundaries', () => {
       { game_biz: 'hk4e_cn', game_uid: role.uid, region: role.region },
     ] } }]);
     expect(await client.getRoles(credentials, 'private-cookie')).toEqual([role]);
-    expect(new Headers(requests[0]?.init.headers).get('cookie')).toBe('account_id=123456789;cookie_token=private-cookie;');
+    expect(new Headers(requests[0]?.init.headers).get('cookie')).toBe('account_id_v2=123456789;account_mid_v2=fixture-mid;cookie_token_v2=private-cookie;');
   });
 
   it('requests a role-bound webview_gacha key with V1 DS', async () => {
@@ -214,8 +214,8 @@ describe('bounded probe orchestration', () => {
     return setup([
       { data: qrData() }, { data: { status: 'Created' } }, { data: { status: 'Scanned' } },
       { data: confirmation() },
-      { data: { ltoken: 'private-ltoken' }, ...(options.ltokenCode === undefined ? {} : { retcode: options.ltokenCode }) },
-      { data: { uid: credentials.accountId, cookie_token: 'private-cookie' } },
+      { data: { token: { token_type: 2, token: 'private-ltoken' } }, ...(options.ltokenCode === undefined ? {} : { retcode: options.ltokenCode }) },
+      { data: { user_info: { aid: credentials.accountId }, token: { token_type: 4, token: 'private-cookie' } } },
       { data: { list: options.roles ?? [{ game_biz: role.gameBiz, game_uid: role.uid, region: role.region }] } },
       { data: { authkey: 'private-authkey', sign_type: 2, authkey_ver: 1 } },
       { data: { list: [record('1900000000000000002'), record('1900000000000000001')] } },

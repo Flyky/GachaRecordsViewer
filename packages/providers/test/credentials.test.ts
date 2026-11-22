@@ -22,13 +22,13 @@ describe('R12 manual credentials and identity', () => {
       return new Response(JSON.stringify({ retcode: 0, data: { need_realperson: false, user_info: { aid: '123', mid: 'm123', realname: 'do-not-return', identity_code: 'private' } } }));
     };
     const client = new MiyousheClient({ transport });
-    expect(await client.verifyLToken('123', 'fixture-ltoken')).toEqual({ accountId: '123', mid: 'm123' });
+    expect(await client.verifyLToken('123', 'fixture-ltoken', 'm123')).toEqual({ accountId: '123', mid: 'm123' });
     const request = requests[0]!, headers = new Headers(request.init.headers), ds = headers.get('ds')!;
     const [time, nonce] = ds.split(',');
     expect(request.url.href).toBe('https://passport-api-v4.mihoyo.com/account/ma-cn-session/web/verifyLtoken');
     expect(request.init.body).toBe(JSON.stringify({ ltoken: 'fixture-ltoken' }));
-    expect(headers.get('cookie')).toBe('ltoken=fixture-ltoken;ltuid=123;');
+    expect(headers.get('cookie')).toBe('ltmid_v2=m123;ltoken_v2=fixture-ltoken;ltuid_v2=123;');
     expect(ds).toBe(signDs('v2', protocol.x4Salt, 'ltoken=fixture-ltoken', '', Number(time), nonce));
-    await expect(client.verifyLToken('456', 'fixture-ltoken')).rejects.toMatchObject({ code: 'role_mismatch' });
+    await expect(client.verifyLToken('456', 'fixture-ltoken', 'm123')).rejects.toMatchObject({ code: 'role_mismatch' });
   });
 });

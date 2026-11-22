@@ -36,6 +36,6 @@ export function upstreamError(stage: string, code: number): ProbeError {
   if ([1034, 10035, -3101].includes(code)) {
     return new ProbeError('verification_required', stage, code);
   }
-  if ([-100, -101, 10001].includes(code)) return new ProbeError('auth_invalid', stage, code);
+  if ([-100, -101, -3260, 10001].includes(code)) return new ProbeError('auth_invalid', stage, code);
   return new ProbeError('upstream', stage, code);
 }

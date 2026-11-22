@@ -1,6 +1,6 @@
 import { MiyousheClient, object, type Credentials, type Transport } from './client.js';
 import { ProbeError, upstreamError } from './errors.js';
-import { cookieHeader, createDevice, protocol, signDs, sortedQuery, type DeviceContext } from './protocol.js';
+import { cookieHeader, createDevice, protocol, signDs, sortedQuery, webCookies, type DeviceContext } from './protocol.js';
 
 export const CHECKIN_GAMES = {
   hk4e_cn: { name: '原神', actId: 'e202311201442471', base: 'https://api-takumi.mihoyo.com/event/luna/hk4e', signgame: 'hk4e' },
@@ -18,15 +18,13 @@ export class GameCheckinClient {
   private readonly identity: MiyousheClient;
   constructor(private readonly options: CheckinClientOptions = {}) {
     this.transport = options.transport ?? fetch; this.device = options.device ?? createDevice();
-    this.identity = new MiyousheClient(options);
+    this.identity = new MiyousheClient({ ...options, device: this.device });
   }
   getCookieToken(credentials: Credentials) { return this.identity.getCookieToken(credentials); }
   private async request(url: URL, session: CheckinSession, game?: CheckinGameBiz, body?: Record<string, string>) {
     const timeout = AbortSignal.timeout(this.options.timeoutMs ?? 10000);
     const signal = this.options.signal ? AbortSignal.any([timeout, this.options.signal]) : timeout;
-    const cookie: Record<string, string> = { account_id: session.accountId, cookie_token: session.cookieToken };
-    if (session.ltoken) Object.assign(cookie, { ltuid: session.accountId, ltoken: session.ltoken });
-    if (session.mid) cookie.mid = session.mid;
+    const cookie = webCookies(session);
     const bodyText = body ? JSON.stringify(body) : '';
     url.searchParams.sort();
     const headers: Record<string, string> = { 'content-type': 'application/json', cookie: cookieHeader(cookie),

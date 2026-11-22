@@ -56,7 +56,7 @@ export async function syncService(connection: DatabaseConnection, community: Ret
       if (access.credentialId !== state.credentialId || access.communityAccountId !== state.communityAccountId) throw new SyncError('CREDENTIALS_CHANGED');
       const client = options.client?.(access.device, controller.signal) ?? new MiyousheClient({ device: access.device, signal: controller.signal });
       const cookieToken = await request(() => client.getCookieToken(access.credentials));
-      const roles = await request(() => client.listRoles(access.credentials.accountId, cookieToken));
+      const roles = await request(() => client.listRoles(access.credentials.accountId, cookieToken, access.credentials.mid));
       const role = roles.find((entry) => entry.gameBiz === 'hk4e_cn' && entry.uid === state.uid && entry.region === state.region);
       if (!role) throw new ProbeError('role_mismatch', 'roles');
       for (const pool of state.pools) {

@@ -25,7 +25,7 @@ import { RouterLink } from 'vue-router';
           >TeyvatGuide 项目主页 ↗</a> 查看官方发布渠道，使用其提供的账号登录方式完成本人授权。外部工具流程未在本项目中逐步实测，菜单可能随版本调整。
         </li><li>在工具账号区域找到“复制 Cookie”或凭证导出功能。遇到额外验证时按官方流程处理。</li><li>回到本应用“手动导入凭证”，粘贴并点击“验证并保存凭证”。请检查内容包含同一账号的账号 ID、SToken 和 mid。</li><li>查看返回的身份和 UID。只有取得并校验 SToken 后才可尝试在线刷新；有原神角色列表也不等于拥有 SToken。</li>
       </ol><pre>stuid=本人账号ID; mid=对应mid; stoken=本人SToken;</pre><p class="field-hint">
-        上方为字段示意，不能直接使用占位值。也接受 JSON 文本和 stuid_v2／stoken_v2／ltoken_v2 等字段。不要混用不同账号的字段，也不要把 LToken 改名为 SToken。
+        上方为字段示意，不能直接使用占位值。也接受 JSON 文本和 stuid_v2／stoken_v2／ltoken_v2 等字段。V2 凭证需同时提供 mid，也接受 account_mid_v2 或 ltmid_v2。保存的有效 SToken 可用于自动更新旧版网页凭证。不要混用不同账号的字段，也不要把 LToken 改名为 SToken。
       </p>
     </section>
     <section class="surface account-form">
@@ -37,7 +37,7 @@ import { RouterLink } from 'vue-router';
             target="_blank"
             rel="noopener noreferrer"
           >米游社官网 ↗</a> 并通过官方页面登录。
-        </li><li>打开开发者工具，在“应用 / Application → Cookie”中查看米游社域名；或在“网络 / Network → 官方业务请求 → 请求标头”查看实际发送的 Cookie。</li><li>只复制属于这个米游社账号的必要字段。不要导出整个浏览器、其他站点 Cookie 或完整网络日志。</li><li>将内容手动导入本应用并检查能力。只有 ltuid 与 ltoken 可以校验身份，但不能刷新祈愿；需要改用 App 扫码或补充 SToken。</li>
+        </li><li>打开开发者工具，在“应用 / Application → Cookie”中查看米游社域名；或在“网络 / Network → 官方业务请求 → 请求标头”查看实际发送的 Cookie。</li><li>只复制属于这个米游社账号的必要字段。不要导出整个浏览器、其他站点 Cookie 或完整网络日志。</li><li>将内容手动导入本应用并检查能力。ltuid_v2、ltoken_v2 与 ltmid_v2 可用于校验身份，但不能刷新祈愿；需要改用 App 扫码或补充 SToken。</li>
       </ol><p class="field-hint">
         本应用无法跨站读取米游社 Cookie。HttpOnly 字段也不能通过网页脚本读取，不提供“一段控制台脚本必定取得全部 Token”的承诺。
       </p>

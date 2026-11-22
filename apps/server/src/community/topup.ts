@@ -31,7 +31,7 @@ export function topupService(connection: DatabaseConnection, key: Buffer, commun
     }
     let cookieToken = saved.credentials.cookieToken;
     const { accountId, stoken, mid, ltoken } = saved.credentials;
-    if (!cookieToken && stoken && mid) cookieToken = await check(() => client.getCookieToken({ accountId, stoken, mid }));
+    if (stoken && mid) cookieToken = await check(() => client.getCookieToken({ accountId, stoken, mid }));
     if (!cookieToken) throw new ApiError(422, 'COOKIE_TOKEN_REQUIRED');
     const session: RechargeSession = { accountId, cookieToken, ...(mid ? { mid } : {}), ...(ltoken ? { ltoken } : {}) };
     return { client, session, revision: saved.revision, check };

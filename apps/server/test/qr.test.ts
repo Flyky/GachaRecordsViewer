@@ -21,11 +21,12 @@ for (const driver of ['sqlite', 'postgres'] as const) {
       await gate?.(url.pathname);
       if (mode === 'network') throw new Error(token);
       if (mode === 'challenge') return new Response(JSON.stringify({ retcode: 1034, message: token, data: {} }));
+      if (mode === 'exchange-error' && url.pathname.endsWith('/exchange')) return new Response(JSON.stringify({ retcode: -500001, message: token, data: null }));
       let data: unknown;
       if (url.pathname.endsWith('createQRLogin')) data = { ticket: 'fixture-private-ticket', url: `https://user.mihoyo.com/qr?ticket=fixture-private-ticket&expire=${Math.floor((time + 180000) / 1000)}` };
       else if (url.pathname.endsWith('queryQRLoginStatus')) data = { status: state, tokens: [{ token_type: 1, token: secret }], user_info: { aid: identity, mid } };
-      else if (url.pathname.endsWith('getCookieAccountInfoBySToken')) data = { uid: identity, cookie_token: 'fixture-private-cookie' };
-      else if (url.pathname.endsWith('getLTokenBySToken')) data = { ltoken: 'fixture-private-ltoken' };
+      else if (url.pathname.endsWith('/exchange')) data = { user_info: { aid: identity, mid },
+        token: { token_type: JSON.parse(String(init.body)).dst_token_type, token: 'fixture-private-web-token' } };
       else if (url.pathname.endsWith('verifyLtoken')) data = { user_info: { aid: identity, mid } };
       else if (url.pathname.endsWith('getUserGameRolesByCookie')) data = { list: [{ game_biz: 'hk4e_cn', game_uid: '111111111', region: 'cn_gf01' }] };
       else throw new Error('Unexpected upstream endpoint');
@@ -88,6 +89,13 @@ for (const driver of ['sqlite', 'postgres'] as const) {
       expect((await get(path(id))).statusCode).toBe(404); expect((await reveal(accountId)).json().value).toBe(token);
       expect(logs).not.toMatch(/fixture-private|qrUrl|encrypted_value/);
     });
+    it('reports the failed authorization stage and numeric upstream code without credentials or raw messages', async () => {
+      const id = await create(); state = 'Confirmed'; mode = 'exchange-error';
+      const response = await poll(id);
+      expect(response.json().session).toMatchObject({ status: 'failed', code: 'MIYOUSHE_UPSTREAM', failure: { stage: 'exchange', upstreamCode: -500001 } });
+      expect(response.body).not.toMatch(/fixture-private|stoken|cookie_token|user_info|encrypted/);
+      expect(await communityRepository(connection).list('a')).toEqual([]);
+    });
     it('binds tickets to the owner and original login session, enforces CSRF and reserves one active QR per owner', async () => {
       const id = await create(), beforeForeign = calls.length;
       for (const session of [b, second]) {
@@ -109,7 +117,7 @@ for (const driver of ['sqlite', 'postgres'] as const) {
       const id = await create(); state = 'Confirmed';
       let entered!: () => void, release!: () => void;
       const waiting = new Promise<void>((resolve) => { entered = resolve; }), resumed = new Promise<void>((resolve) => { release = resolve; });
-      gate = async (path) => { if (path.endsWith('getCookieAccountInfoBySToken')) { entered(); await resumed; } };
+      gate = async (path) => { if (path.endsWith('/exchange')) { entered(); await resumed; } };
       const pending = poll(id).then((response) => response); await waiting;
       expect((await get(path(id))).json().session.status).toBe('confirming');
       if (action === 'cancel') expect((await post(`${path(id)}/cancel`)).json().session.status).toBe('cancelled');

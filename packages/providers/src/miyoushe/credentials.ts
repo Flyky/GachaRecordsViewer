@@ -3,7 +3,7 @@ import { ProbeError } from './errors.js';
 export interface ManualCredentials { accountId: string; mid?: string; stoken?: string; ltoken?: string; cookieToken?: string }
 const aliases = {
   accountId: ['accountId', 'account_id', 'account_id_v2', 'stuid', 'stuid_v2', 'ltuid', 'ltuid_v2'],
-  mid: ['mid'], stoken: ['stoken', 'stoken_v2'], ltoken: ['ltoken', 'ltoken_v2'], cookieToken: ['cookieToken', 'cookie_token', 'cookie_token_v2'],
+  mid: ['mid', 'account_mid_v2', 'ltmid_v2'], stoken: ['stoken', 'stoken_v2'], ltoken: ['ltoken', 'ltoken_v2'], cookieToken: ['cookieToken', 'cookie_token', 'cookie_token_v2'],
 } as const;
 export function parseCredentials(input: string): ManualCredentials {
   const invalid = () => { throw new ProbeError('protocol', 'credential_input'); };

@@ -1,14 +1,14 @@
 import { ProbeError, upstreamError } from './errors.js';
-import { cookieHeader, createDevice, protocol, signDs, sortedQuery, type DeviceContext } from './protocol.js';
+import { cookieHeader, createDevice, protocol, signDs, sortedQuery, webCookies, type DeviceContext } from './protocol.js';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { ParsedWishLink } from './wish-link.js';
 
 const passport = 'https://passport-api.mihoyo.com';
 const endpoints = {
   createQr: `${passport}/account/ma-cn-passport/app/createQRLogin`,
   queryQr: `${passport}/account/ma-cn-passport/app/queryQRLoginStatus`,
-  ltoken: `${passport}/account/auth/api/getLTokenBySToken`,
+  exchange: `${passport}/account/ma-cn-session/app/exchange`,
   verifyLtoken: 'https://passport-api-v4.mihoyo.com/account/ma-cn-session/web/verifyLtoken',
-  cookieToken: `${passport}/account/auth/api/getCookieAccountInfoBySToken`,
   roles: 'https://api-takumi.mihoyo.com/binding/api/getUserGameRolesByCookie',
   authkey: 'https://api-takumi.mihoyo.com/binding/api/genAuthKey',
   history: 'https://public-operation-hk4e.mihoyo.com/gacha_info/api/getGachaLog',
@@ -83,6 +83,7 @@ export class MiyousheClient {
   private readonly device: DeviceContext;
   private readonly timeoutMs: number;
   private readonly signal: AbortSignal | undefined;
+  private readonly lifecycleId = randomUUID();
 
   constructor(options: ClientOptions = {}) {
     this.transport = options.transport ?? fetch;
@@ -91,7 +92,7 @@ export class MiyousheClient {
     this.signal = options.signal;
   }
 
-  private headers(body: string, query: string, mode: 'qr' | 'normal' | 'authkey') {
+  private headers(body: string, query: string, mode: 'qr' | 'normal' | 'authkey' | 'exchange') {
     const headers: Record<string, string> = {
       'user-agent': `Mozilla/5.0 (Windows NT 10.0; Win64; x64) miHoYoBBS/${protocol.appVersion}`,
       'x-rpc-app_version': protocol.appVersion,
@@ -117,6 +118,16 @@ export class MiyousheClient {
         'x-rpc-device_model': this.device.model,
       });
     }
+    if (mode === 'exchange') {
+      Object.assign(headers, {
+        'user-agent': 'okhttp/4.9.3', accept: 'application/json',
+        'x-rpc-client_type': '2', 'x-rpc-app_id': protocol.appId,
+        'x-rpc-sdk_version': protocol.passportSdkVersion, 'x-rpc-account_version': protocol.passportSdkVersion,
+        'x-rpc-game_biz': 'bbs_cn', 'x-rpc-sys_version': '12', 'x-rpc-lifecycle_id': this.lifecycleId,
+        'x-rpc-device_name': this.device.name, 'x-rpc-device_model': this.device.model,
+        ds: signDs('v2', protocol.passportSalt, body, '', undefined, randomBytes(3).toString('hex')),
+      });
+    }
     return headers;
   }
 
@@ -126,7 +137,7 @@ export class MiyousheClient {
       body?: Record<string, unknown>;
       query?: Record<string, string>;
       cookie?: Record<string, string>;
-      mode?: 'qr' | 'normal' | 'authkey';
+      mode?: 'qr' | 'normal' | 'authkey' | 'exchange';
       clientType?: string;
     } = {},
   ): Promise<Record<string, unknown>> {
@@ -218,36 +229,41 @@ export class MiyousheClient {
     };
   }
 
-  async getLToken(credentials: Credentials): Promise<string> {
-    const data = await this.request('ltoken', {
-      query: { stoken: credentials.stoken }, cookie: this.sessionCookie(credentials),
-    });
-    return text(data.ltoken, 'ltoken');
+  private async exchangeToken(credentials: Credentials, target: 2 | 4): Promise<string> {
+    this.sessionCookie(credentials);
+    const data = await this.request('exchange', { mode: 'exchange', body: {
+      dst_token_type: target, src_token: { token: credentials.stoken, token_type: 1 }, mid: credentials.mid,
+    } });
+    const token = object(data.token, 'exchange');
+    if (token.token_type !== target) throw new ProbeError('protocol', 'exchange');
+    // The exchange response may omit identity. When present it must match, never silently switch accounts.
+    if (data.user_info != null) {
+      const user = object(data.user_info, 'exchange');
+      if (user.aid !== undefined && identifier(user.aid, 'exchange') !== credentials.accountId
+        || user.mid !== undefined && text(user.mid, 'exchange') !== credentials.mid) throw new ProbeError('role_mismatch', 'exchange');
+    }
+    return text(token.token, 'exchange');
   }
 
-  async verifyLToken(accountId: string, ltoken: string): Promise<{ accountId: string; mid: string }> {
+  getLToken(credentials: Credentials): Promise<string> { return this.exchangeToken(credentials, 2); }
+
+  async verifyLToken(accountId: string, ltoken: string, mid?: string): Promise<{ accountId: string; mid: string }> {
     const data = await this.request('verifyLtoken', { body: { ltoken: text(ltoken, 'verifyLtoken') },
-      cookie: { ltuid: identifier(accountId, 'verifyLtoken'), ltoken: text(ltoken, 'verifyLtoken') } });
+      cookie: webCookies({ accountId, ltoken, ...(mid ? { mid } : {}) }) });
     const user = object(data.user_info, 'verifyLtoken');
     const verifiedId = identifier(user.aid, 'verifyLtoken');
-    if (verifiedId !== accountId) throw new ProbeError('role_mismatch', 'verifyLtoken');
+    if (verifiedId !== accountId || mid && user.mid !== mid) throw new ProbeError('role_mismatch', 'verifyLtoken');
     return { accountId: verifiedId, mid: text(user.mid, 'verifyLtoken') };
   }
 
-  async getCookieToken(credentials: Credentials): Promise<string> {
-    const data = await this.request('cookieToken', {
-      query: { stoken: credentials.stoken }, cookie: this.sessionCookie(credentials), clientType: '2',
-    });
-    if (identifier(data.uid, 'cookieToken') !== credentials.accountId) throw new ProbeError('role_mismatch', 'cookieToken');
-    return text(data.cookie_token, 'cookieToken');
-  }
+  getCookieToken(credentials: Credentials): Promise<string> { return this.exchangeToken(credentials, 4); }
 
   async getRoles(credentials: Credentials, cookieToken: string): Promise<GameRole[]> {
-    return this.listRoles(credentials.accountId, cookieToken);
+    return this.listRoles(credentials.accountId, cookieToken, credentials.mid);
   }
 
-  async listRoles(accountId: string, cookieToken: string): Promise<GameRole[]> {
-    const data = await this.request('roles', { cookie: { account_id: identifier(accountId, 'roles'), cookie_token: text(cookieToken, 'roles') } });
+  async listRoles(accountId: string, cookieToken: string, mid?: string): Promise<GameRole[]> {
+    const data = await this.request('roles', { cookie: webCookies({ accountId, cookieToken, ...(mid ? { mid } : {}) }) });
     if (!Array.isArray(data.list) || data.list.length > 64) throw new ProbeError('protocol', 'roles');
     return data.list.map((value: unknown) => object(value, 'roles'))
       .filter((role) => role.game_biz === 'hk4e_cn')

@@ -8,7 +8,7 @@ import { CredentialVault } from './vault.js';
 export type CommunityClient = Pick<MiyousheClient, 'getLToken' | 'verifyLToken' | 'getCookieToken' | 'listRoles' | 'generateAuthKey'>;
 export interface CommunityOptions { client?: (device: DeviceContext, signal?: AbortSignal) => CommunityClient }
 export interface CommunityTarget { id: string; accountId: string; revision: string }
-interface Bundle extends ManualCredentials { version: 1; device: DeviceContext }
+interface Bundle extends ManualCredentials { version: 1; device: DeviceContext; webTokenVersion?: 2 }
 const kinds: CredentialKind[] = ['stoken', 'ltoken', 'cookieToken'];
 const missing = (): CapabilityResult => ({ status: 'missing', checkedAt: null });
 function capabilities(): CommunityCapabilities {
@@ -34,15 +34,15 @@ export function communityService(connection: DatabaseConnection, masterKey: Buff
     const client = options.client?.(device, signal) ?? new MiyousheClient({ device, ...(signal ? { signal } : {}) }), caps = capabilities();
     const timestamp = new Date(now()).toISOString();
     const verified = (): CapabilityResult => ({ status: 'verified', checkedAt: timestamp });
-    const bundle: Bundle = { version: 1, accountId: input.accountId, device };
+    if (!input.mid) throw new ApiError(400, input.stoken ? 'STOKEN_MID_REQUIRED' : 'CREDENTIAL_MID_REQUIRED');
+    const bundle: Bundle = { version: 1, accountId: input.accountId, mid: input.mid, device, webTokenVersion: 2 };
     let roles: GameRole[] | undefined;
     if (input.stoken) {
-      if (!input.mid) throw new ApiError(400, 'STOKEN_MID_REQUIRED');
       const credentials = { accountId: input.accountId, mid: input.mid, stoken: input.stoken };
       bundle.cookieToken = await client.getCookieToken(credentials); bundle.stoken = input.stoken; bundle.mid = input.mid;
       caps.tokens.stoken = verified(); caps.tokens.cookieToken = verified();
       try {
-        const ltoken = await client.getLToken(credentials), identity = await client.verifyLToken(input.accountId, ltoken);
+        const ltoken = await client.getLToken(credentials), identity = await client.verifyLToken(input.accountId, ltoken, input.mid);
         if (identity.mid !== input.mid) throw new ProbeError('role_mismatch', 'verifyLtoken');
         bundle.ltoken = ltoken; caps.tokens.ltoken = verified();
       } catch (error) {
@@ -53,14 +53,14 @@ export function communityService(connection: DatabaseConnection, masterKey: Buff
       caps.identity = verified();
     } else {
       if (input.ltoken) {
-        const identity = await client.verifyLToken(input.accountId, input.ltoken);
+        const identity = await client.verifyLToken(input.accountId, input.ltoken, input.mid);
         if (input.mid && input.mid !== identity.mid) throw new ProbeError('role_mismatch', 'verifyLtoken');
         bundle.mid = identity.mid; bundle.ltoken = input.ltoken; caps.tokens.ltoken = verified(); caps.identity = verified();
       }
       if (input.cookieToken) { bundle.cookieToken = input.cookieToken; }
     }
     if (bundle.cookieToken) {
-      roles = await client.listRoles(input.accountId, bundle.cookieToken);
+      roles = await client.listRoles(input.accountId, bundle.cookieToken, bundle.mid);
       if (roles.length > 32 || roles.some((role) => role.gameBiz !== 'hk4e_cn' || !['cn_gf01', 'cn_qd01'].includes(role.region) || !/^[1-9]\d{0,19}$/.test(role.uid)) || new Set(roles.map((role) => `${role.uid}:${role.region}`)).size !== roles.length) throw new ProbeError('protocol', 'roles');
       caps.tokens.cookieToken = verified(); caps.identity = verified(); caps.roles = verified();
     }
@@ -81,7 +81,14 @@ export function communityService(connection: DatabaseConnection, masterKey: Buff
     close: () => vault.destroy(),
     get: publicAccount,
     storedCredentials: (owner: string, id: string) => operation(owner, async () => {
-      const row = await repo.get(owner, id), bundle = unpack(owner, row);
+      let row = await repo.get(owner, id), bundle = unpack(owner, row);
+      // Upgrade saved V1 web tokens once, before a task captures its credential revision.
+      // Failed exchange/validation leaves the entire previous encrypted bundle intact.
+      if (bundle.webTokenVersion !== 2 && bundle.stoken && bundle.mid) {
+        await persist(owner, id, await check(bundle, bundle.device), row.credential_id!);
+        row = await repo.get(owner, id); bundle = unpack(owner, row);
+      }
+      if (!bundle.mid) throw new ApiError(422, 'CREDENTIAL_MID_REQUIRED');
       return { revision: row.credential_id!, device: bundle.device, credentials: {
         accountId: bundle.accountId, ...(bundle.mid ? { mid: bundle.mid } : {}), ...(bundle.stoken ? { stoken: bundle.stoken } : {}),
         ...(bundle.ltoken ? { ltoken: bundle.ltoken } : {}), ...(bundle.cookieToken ? { cookieToken: bundle.cookieToken } : {}),

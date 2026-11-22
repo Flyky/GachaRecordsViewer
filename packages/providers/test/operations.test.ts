@@ -32,7 +32,7 @@ describe('wish links and game check-in protocol', () => {
       if (mode === 'already') return new Response(JSON.stringify({ retcode: -5003, data: null }));
       return new Response(JSON.stringify({ retcode: 0, data: mode === 'challenge' ? { success: 1, gt: 'private-challenge' } : { success: 0 } }));
     };
-    const client = new GameCheckinClient({ transport }), session = { accountId: '12345', cookieToken: 'synthetic-cookie' };
+    const client = new GameCheckinClient({ transport }), session = { accountId: '12345', mid: 'fixture-mid', cookieToken: 'synthetic-cookie' };
     for (const gameBiz of ['hk4e_cn', 'hkrpg_cn', 'nap_cn'] as const) await client.sign(session, { gameBiz, uid: '123456789', region: 'prod_gf_cn', nickname: null });
     expect(calls.map((call) => call.body!.act_id)).toEqual(['e202311201442471', 'e202304121516551', 'e202406242138391']);
     expect(calls[0]!.headers.get('x-rpc-signgame')).toBe('hk4e');

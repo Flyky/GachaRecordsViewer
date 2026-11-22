@@ -6,6 +6,12 @@ export const capabilityLabel = (result: CapabilityResult) => ({ verified: '已�
 export const qrActive = (session: MiyousheQrSession | null) => !!session && ['creating', 'waiting', 'scanned', 'confirming'].includes(session.status);
 export const qrLabel = (status: MiyousheQrSession['status']) => ({ creating: '正在创建二维码', waiting: '等待扫描', scanned: '已扫描，请在 App 确认',
   confirming: '正在验证并保存授权', confirmed: '授权已保存', cancelled: '扫码已取消', expired: '二维码已过期', verification_required: '需要官方验证', failed: '授权未完成' })[status];
+export function qrError(session: MiyousheQrSession): string {
+  const stages: Record<string, string> = { createQr: '生成二维码', queryQr: '读取扫码确认结果', exchange: '兑换 V2 凭证',
+    verifyLtoken: '校验登录身份', roles: '读取绑定角色', credentials: '检查凭证字段', saveAuthorization: '保存授权' };
+  const detail = session.failure;
+  return `${communityError(session.code)}${detail ? `（阶段：${stages[detail.stage] ?? '保存授权'}${detail.upstreamCode === undefined ? '' : `；上游错误码：${detail.upstreamCode}`}）` : ''}`;
+}
 export const jobActive = (job: SyncJob) => ['queued', 'running', 'retrying'].includes(job.status);
 export const jobLabel = (status: string) => ({ queued: '等待执行', running: '正在刷新', retrying: '等待重试', completed: '已完成', partial: '部分完成', failed: '失败',
   cancelled: '已取消', interrupted: '服务重启或关闭，中断待重试' } as Record<string, string>)[status] ?? '状态待更新';
@@ -14,6 +20,9 @@ export function communityError(error: unknown): string {
   const code = typeof error === 'string' ? error : error instanceof ApiError ? error.code : '';
   const messages: Record<string, string> = {
     INVALID_CREDENTIAL_INPUT: '无法识别凭证。请提供同一账号的完整 Cookie 或 JSON，不要混用不同账号字段。', STOKEN_MID_REQUIRED: 'SToken 还需要对应的 stuid 和 mid，请一起导入。',
+    CREDENTIAL_MID_REQUIRED: 'V2 凭证需要对应的 mid（或 account_mid_v2、ltmid_v2）。请导入完整凭证，或重新扫码授权。',
+    QR_FAILED: '扫码确认后的授权处理失败，请检查状态后重试；若持续出现，请向管理员反馈。',
+    QR_NO_LONGER_ACTIVE: '本次扫码会话已结束，请检查账号状态后重新授权。',
     STOKEN_REQUIRED: '刷新需要 SToken。请使用 App 扫码或补充含 SToken 与 mid 的凭证。', COMMUNITY_EXISTS: '该米游社账号已经添加，请选择已有账号更新凭证或重新授权。',
     COMMUNITY_NOT_FOUND: '账号已不存在，请更新列表。', COMMUNITY_IDENTITY_MISMATCH: '授权身份与目标账号不一致，原凭证未替换。请切换正确的米游社账号后重试。',
     COMMUNITY_BUSY: '此账号还有操作正在进行，请稍后更新状态。', CREDENTIALS_CHANGED: '凭证已被另一次操作更新，请更新列表后重试。',

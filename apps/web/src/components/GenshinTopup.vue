@@ -21,6 +21,7 @@ function message(cause: unknown) {
     TOPUP_ORDER_NOT_FOUND: '订单不存在或不属于当前账号，请刷新订单列表。', TOPUP_UNAVAILABLE: '服务正在停止，请稍后重试。',
     CREDENTIALS_CHANGED: '米游社授权已变更，请重新加载角色和商品。', COMMUNITY_NOT_FOUND: '米游社账号已不存在，请刷新页面。',
     COOKIE_TOKEN_REQUIRED: '缺少可用 Cookie Token，请到米游社账号页面更新授权。', TOPUP_BUSY: '充值操作正在处理，请稍候。',
+    CREDENTIAL_MID_REQUIRED: '保存的凭证缺少 V2 所需的 mid，请到米游社账号页面导入完整凭证或重新扫码。',
     MIYOUSHE_VERIFICATION_REQUIRED: '官方要求安全验证，请在官方充值中心完成操作。',
     MIYOUSHE_AUTH_INVALID: '米游社登录凭证已失效，请到账号页面更新授权。',
     MIYOUSHE_PROTOCOL: '官方充值响应与当前适配不一致，请使用官方充值中心并反馈。',

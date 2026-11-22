@@ -1,12 +1,15 @@
 import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { ProbeError } from './errors.js';
 
-/** Protocol parameters from TeyvatGuide 72c3f37; see THIRD_PARTY_NOTICES.md. */
+/** TeyvatGuide 72c3f37, with V2 passport exchange researched at cce4ad58; see notices. */
 export const protocol = {
   appVersion: '2.115.0',
   appId: 'bll8iq97cem8',
   x4Salt: 'xV8v4Qu54lUKrEYFZkJhB8cuOh9Asafs',
   x6Salt: 't0qEgfub6cvueAPgR5m9aQWWVciEer7v',
   lk2Salt: 'b99b74d9023a6511231be2c7209b6fdb',
+  passportSalt: 'JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS',
+  passportSdkVersion: '2.44.0',
 };
 
 export interface DeviceContext {
@@ -45,4 +48,20 @@ export function sortedQuery(params: Record<string, string>): string {
 
 export function cookieHeader(params: Record<string, string>): string {
   return Object.keys(params).sort().map((key) => `${key}=${params[key]};`).join('');
+}
+
+/** Web V2 credentials must carry their matching MID; never mix cached V1 tokens. */
+export function webCookies(session: { accountId: string; mid?: string; cookieToken?: string; ltoken?: string }): Record<string, string> {
+  const cookies: Record<string, string> = {};
+  if (session.cookieToken) Object.assign(cookies, {
+    account_id_v2: session.accountId, account_mid_v2: session.mid ?? '', cookie_token_v2: session.cookieToken,
+  });
+  if (session.ltoken) Object.assign(cookies, {
+    ltuid_v2: session.accountId, ltmid_v2: session.mid ?? '', ltoken_v2: session.ltoken,
+  });
+  if (!session.mid || !/^\d{1,20}$/.test(session.accountId) || !Object.keys(cookies).length
+    || Object.values(cookies).some((value) => !/^[\x21-\x7e]{1,8192}$/.test(value) || value.includes(';'))) {
+    throw new ProbeError('protocol', 'credentials');
+  }
+  return cookies;
 }

@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { MiyousheClient, object, type Credentials, type Transport } from './client.js';
 import { GameCheckinClient, type CheckinSession } from './checkin.js';
-import { createDevice, cookieHeader, type DeviceContext } from './protocol.js';
+import { createDevice, cookieHeader, webCookies, type DeviceContext } from './protocol.js';
 import { ProbeError, upstreamError } from './errors.js';
 
 export type PayMethod = 'alipay' | 'wechatpay';
@@ -31,7 +31,7 @@ export class GenshinTopupClient {
   private readonly transport: Transport;
   private readonly device: DeviceContext;
   constructor(private readonly options: Options = {}) { this.transport = options.transport ?? fetch; this.device = options.device ?? createDevice(); }
-  getCookieToken(credentials: Credentials) { return new MiyousheClient(this.options).getCookieToken(credentials); }
+  getCookieToken(credentials: Credentials) { return new MiyousheClient({ ...this.options, device: this.device }).getCookieToken(credentials); }
   async roles(session: RechargeSession): Promise<RechargeRole[]> {
     const roles = await new GameCheckinClient({ ...this.options, device: this.device }).listRoles(session);
     return roles.filter((role) => role.gameBiz === 'hk4e_cn' && role.region === 'cn_gf01').map((role) => ({ uid: role.uid, region: 'cn_gf01', nickname: role.nickname ?? `UID ${role.uid}` }));
@@ -43,7 +43,8 @@ export class GenshinTopupClient {
       'x-rpc-device_id': this.device.id, 'x-rpc-device_fp': this.device.fingerprint, 'x-rpc-game_biz': 'hk4e_cn', 'x-rpc-language': 'zh-cn', 'x-rpc-combo_version': '2.58.0',
       'x-rpc-routing-account': session.accountId, 'x-rpc-routing-biz': 'hk4e_cn' };
     if (jwt) Object.assign(headers, { 'x-rpc-payment_token': text(jwt, 16000), 'x-rpc-app_id': 'cvyu94rfjfgg', 'x-rpc-payment_version': '2.58.0', 'x-rpc-lifecycle_id': this.device.id });
-    else headers.Cookie = cookieHeader({ account_id: session.accountId, cookie_token: session.cookieToken, ...(session.mid ? { account_mid_v2: session.mid } : {}) });
+    // The payment SDK also reads legacy names; both aliases carry this same fresh V2 token.
+    else headers.Cookie = cookieHeader({ ...webCookies(session), account_id: session.accountId, cookie_token: session.cookieToken });
     try {
       const response = await this.transport(url, { method: body === undefined ? 'GET' : 'POST', headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal, redirect: 'error' });
       if (response.headers.has('x-rpc-aigis')) throw new ProbeError('verification_required', 'topup');

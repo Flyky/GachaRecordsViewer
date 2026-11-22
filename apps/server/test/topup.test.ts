@@ -43,7 +43,7 @@ beforeEach(async () => {
     const session = { cookie: String(login.headers['set-cookie']).split(';')[0]!, 'x-csrf-token': login.json().csrfToken };
     if (id === 'a') a = session; else b = session;
   }
-  const response = await post('/gacha/api/community/accounts', { input: JSON.stringify({ accountId: '12345', cookieToken: 'synthetic-private-cookie' }) });
+  const response = await post('/gacha/api/community/accounts', { input: JSON.stringify({ accountId: '12345', mid: 'synthetic-mid', cookieToken: 'synthetic-private-cookie' }) });
   expect(response.statusCode).toBe(201); account = response.json().account.id;
 });
 afterEach(async () => { await app?.close(); deployment?.credentialKey.fill(0); await fixture?.cleanup(); });

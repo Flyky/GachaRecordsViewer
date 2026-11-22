@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sql, temporaryDirectory, temporaryPostgres } from '../../../packages/db/test/helpers.js';
 import { buildApp } from '../src/app.js';
 import { hashPassword } from '../src/auth/security.js';
+import { CredentialVault } from '../src/community/vault.js';
+import { communityService } from '../src/community/service.js';
 
 type Session = { cookie: string; 'x-csrf-token': string };
 const secret = 'fixture-private-SToken', newSecret = 'fixture-private-replacement';
@@ -22,16 +24,18 @@ for (const driver of ['sqlite', 'postgres'] as const) {
     const transport: Transport = async (url, init) => {
       const headers = new Headers(init.headers), cookie = headers.get('cookie') ?? '';
       calls.push({ path: url.pathname, device: headers.get('x-rpc-device_id') });
-      if (gate && url.pathname.endsWith('getCookieAccountInfoBySToken')) await gate();
+      if (gate && url.pathname.endsWith('/exchange')) await gate();
       if (mode === 'network') throw new Error(`private transport error ${secret}`);
       if (mode === 'invalid' || mode === 'challenge') return new Response(JSON.stringify({ retcode: mode === 'invalid' ? -100 : 1034, message: secret, data: {} }));
-      const token = url.searchParams.get('stoken') ?? '';
+      const body = init.body ? JSON.parse(String(init.body)) : {};
+      const token = body.src_token?.token ?? '';
       let data: unknown;
-      if (url.pathname.endsWith('getCookieAccountInfoBySToken')) data = { uid: '12345', cookie_token: `cookie:${token}` };
-      else if (url.pathname.endsWith('getLTokenBySToken')) data = { ltoken: `ltoken:${token}` };
+      if (url.pathname.endsWith('/exchange')) data = { user_info: { aid: '12345', mid: 'fixture-mid' },
+        token: { token_type: body.dst_token_type, token: `${body.dst_token_type === 4 ? 'cookie' : 'ltoken'}:${token}` } };
       else if (url.pathname.endsWith('verifyLtoken')) data = { need_realperson: false, user_info: { aid: '12345', mid: 'fixture-mid', mobile: secret, identity_code: secret } };
       else if (url.pathname.endsWith('getUserGameRolesByCookie')) {
-        expect(cookie).toContain('account_id=12345;');
+        expect(cookie).toContain('account_id_v2=12345;');
+        expect(cookie).toContain('account_mid_v2=fixture-mid;');
         data = { list: mode === 'no-roles' ? [] : [{ game_biz: 'hk4e_cn', game_uid: '111111111', region: 'cn_gf01' }, { game_biz: 'hk4e_cn', game_uid: '222222222', region: 'cn_qd01' }] };
       } else if (url.pathname.endsWith('genAuthKey')) data = { authkey: 'fixture-private-authkey', sign_type: 2, authkey_ver: 1 };
       else throw new Error('Unexpected upstream endpoint');
@@ -114,6 +118,30 @@ for (const driver of ['sqlite', 'postgres'] as const) {
       expect((await post('/api/community/accounts', { input: JSON.stringify(exported.json().credentials) }, b)).statusCode).toBe(201);
       expect(logs).not.toMatch(/fixture-private|fixture-mid|identity_code|cookie_token=/);
     });
+    it('upgrades legacy saved tokens atomically on first use and preserves the old bundle on failure', async () => {
+      const account = await create(), repo = communityRepository(connection), row = await repo.get('a', account.id);
+      const vault = new CredentialVault(key);
+      const bundle = vault.open<Record<string, unknown>>(row.encrypted_value!, 'a', row.id, row.credential_id!);
+      delete bundle.webTokenVersion; bundle.cookieToken = 'legacy-cookie'; bundle.ltoken = 'legacy-ltoken';
+      const legacy = vault.seal(bundle, 'a', row.id, row.credential_id!);
+      await connection.executor.execute(sql`UPDATE credentials SET encrypted_value=${legacy} WHERE id=${row.credential_id!}`);
+      const service = communityService(connection, key, { client: (device) => new MiyousheClient({ device, transport }) });
+      try {
+        mode = 'network'; await expect(service.storedCredentials('a', row.id)).rejects.toMatchObject({ code: 'network' });
+        expect((await repo.get('a', row.id)).encrypted_value).toBe(legacy);
+        expect((await repo.get('a', row.id)).credential_id).toBe(row.credential_id);
+        mode = 'good'; const saved = await service.storedCredentials('a', row.id);
+        expect(saved.revision).not.toBe(row.credential_id);
+        expect(saved.credentials.cookieToken).toBe(`cookie:${secret}`);
+        const after = await repo.get('a', row.id);
+        expect(vault.open<Record<string, unknown>>(after.encrypted_value!, 'a', row.id, after.credential_id!).webTokenVersion).toBe(2);
+        const beforeRepeat = calls.length;
+        expect((await service.storedCredentials('a', row.id)).revision).toBe(saved.revision);
+        expect(calls).toHaveLength(beforeRepeat);
+        expect((await repo.profiles('a', row.id)).map((p) => p.id)).toContain(originalProfile);
+        expect(await repositories(connection).records.count('a', originalProfile)).toBe(1);
+      } finally { service.close(); vault.destroy(); }
+    });
     it('preserves the old set on failed replacement, marks expired validation safely, stops at challenges and unlinks without deleting history', async () => {
       const account = await create(), repository = communityRepository(connection), original = await repository.get('a', account.id);
       mode = 'invalid';
@@ -147,11 +175,11 @@ for (const driver of ['sqlite', 'postgres'] as const) {
       expect(logs).not.toContain(secret); expect(logs).not.toContain(newSecret);
     });
     it('accepts LToken-only and Cookie Token-only identities without claiming wish readiness, and rolls back binding conflicts', async () => {
-      const account = await create('ltuid=12345;ltoken=web-only');
+      const account = await create('ltuid_v2=12345;ltoken_v2=web-only;ltmid_v2=fixture-mid');
       expect(account.capabilities).toMatchObject({ identity: { status: 'verified' }, roles: { status: 'missing' }, wish: { status: 'missing', code: 'stoken_required' } });
       expect(account.profiles).toEqual([]);
       expect((await post(`${accountUrl(account.id)}/reveal`, { type: 'stoken' })).statusCode).toBe(404);
-      const updated = await post(`${accountUrl(account.id)}/credentials`, { input: 'account_id=12345;cookie_token=cookie-only' });
+      const updated = await post(`${accountUrl(account.id)}/credentials`, { input: 'account_id_v2=12345;cookie_token_v2=cookie-only;account_mid_v2=fixture-mid' });
       expect(updated.statusCode).toBe(200); expect(updated.json().account.capabilities.wish.status).toBe('missing');
       expect((await post(`${accountUrl(account.id)}/validate`, { profileId: originalProfile })).json().account.capabilities.wish.status).toBe('missing');
       expect(calls.some((call) => call.path.endsWith('genAuthKey'))).toBe(false);

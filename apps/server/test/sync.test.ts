@@ -19,14 +19,14 @@ for (const driver of ['sqlite', 'postgres'] as const) {
     let a: Session, b: Session, profileId: string, accountId: string, mode: string, hits: number, logs: string;
     let rows: ReturnType<typeof record>[], gate: (() => Promise<void>) | undefined;
     const key = randomBytes(32), requests: string[] = [];
-    const transport: Transport = async (url) => {
+    const transport: Transport = async (url, init) => {
       requests.push(url.pathname);
       let data: unknown;
-      if (url.pathname.endsWith('getCookieAccountInfoBySToken')) {
+      if (url.pathname.endsWith('/exchange')) {
         if (mode === 'always503') return new Response('{}', { status: 503 });
         if (mode === 'token-invalid') return new Response(JSON.stringify({ retcode: -100, message: secret, data: {} }));
-        data = { uid: '12345', cookie_token: 'fixture-private-cookie' };
-      } else if (url.pathname.endsWith('getLTokenBySToken')) data = { ltoken: 'fixture-private-ltoken' };
+        data = { user_info: { aid: '12345', mid: 'fixture-mid' }, token: { token_type: JSON.parse(String(init.body)).dst_token_type, token: 'fixture-private-web-token' } };
+      }
       else if (url.pathname.endsWith('verifyLtoken')) data = { user_info: { aid: '12345', mid: 'fixture-mid' } };
       else if (url.pathname.endsWith('getUserGameRolesByCookie')) data = { list: mode === 'no-role' ? [] : [{ game_biz: 'hk4e_cn', game_uid: '111111111', region: 'cn_gf01' }] };
       else if (url.pathname.endsWith('genAuthKey')) data = { authkey: 'fixture-private-authkey', sign_type: 2, authkey_ver: 1 };
@@ -106,9 +106,9 @@ for (const driver of ['sqlite', 'postgres'] as const) {
       mode = 'auth-still-invalid'; const beforeKeys = requests.filter((path) => path.endsWith('genAuthKey')).length;
       expect((await finished((await create()).id)).status).toBe('failed');
       expect(requests.filter((path) => path.endsWith('genAuthKey')).length - beforeKeys).toBe(2);
-      mode = 'always503'; const beforeCookies = requests.filter((path) => path.endsWith('getCookieAccountInfoBySToken')).length;
+      mode = 'always503'; const beforeCookies = requests.filter((path) => path.endsWith('/exchange')).length;
       expect((await finished((await create()).id)).status).toBe('failed');
-      expect(requests.filter((path) => path.endsWith('getCookieAccountInfoBySToken')).length - beforeCookies).toBe(3);
+      expect(requests.filter((path) => path.endsWith('/exchange')).length - beforeCookies).toBe(3);
     });
     it('stops invalid credentials, missing roles, mismatched history and challenges without fallback', async () => {
       for (const [nextMode, code] of [['token-invalid', 'MIYOUSHE_AUTH_INVALID'], ['no-role', 'MIYOUSHE_ROLE_MISMATCH'], ['wrong-uid', 'MIYOUSHE_ROLE_MISMATCH'], ['challenge', 'MIYOUSHE_VERIFICATION_REQUIRED']]) {
