@@ -7,6 +7,7 @@ import type { communityService, CommunityTarget } from './service.js';
 
 export interface QrOptions {
   client?: (device: DeviceContext, signal: AbortSignal) => Pick<MiyousheClient, 'createQr' | 'queryQr'>;
+  history?: (owner: string, session: MiyousheQrSession & { createdAt: string; accountId?: string }) => Promise<void>;
 }
 interface Entry {
   id: string; owner: string; sessionHash: string; status: MiyousheQrSession['status']; expiresAt: number;
@@ -14,16 +15,26 @@ interface Entry {
   nextPoll: number; polls: number; inFlight: boolean; committing: boolean; finishedAt?: number;
   communityAccountId?: string; code?: string;
   failure?: MiyousheQrSession['failure'];
+  createdAt: string; accountId?: string;
 }
 const active = (entry: Entry) => ['creating', 'waiting', 'scanned', 'confirming'].includes(entry.status);
 const interval = 2000, lifetime = 180000, retention = 300000, maxPolls = 90, capacity = 128;
 export function qrService(community: ReturnType<typeof communityService>, options: QrOptions = {}, now = Date.now) {
   const entries = new Map<string, Entry>();
   let closed = false;
+  const writes = new Set<Promise<void>>();
+  function record(entry: Entry) {
+    const pending = Promise.resolve().then(() => options.history?.(entry.owner, { ...view(entry), createdAt: entry.createdAt,
+      ...(entry.accountId ?? entry.target?.accountId ? { accountId: entry.accountId ?? entry.target!.accountId } : {}),
+      ...(entry.communityAccountId ?? entry.target?.id ? { communityAccountId: entry.communityAccountId ?? entry.target!.id } : {}),
+    })).then(() => undefined).catch(() => undefined);
+    writes.add(pending); void pending.finally(() => writes.delete(pending));
+  }
   function finish(entry: Entry, status: Entry['status'], code?: string) {
     entry.status = status; entry.finishedAt = now(); delete entry.ticket;
     if (code) entry.code = code;
     entry.controller.abort();
+    record(entry);
   }
   function cleanup() {
     for (const [id, entry] of entries) {
@@ -60,13 +71,17 @@ export function qrService(community: ReturnType<typeof communityService>, option
   const client = (entry: Entry) => options.client?.(entry.device, entry.controller.signal)
     ?? new MiyousheClient({ device: entry.device, signal: entry.controller.signal });
   return {
-    close() { closed = true; clearInterval(timer); for (const entry of entries.values()) entry.controller.abort(); entries.clear(); },
+    async close() {
+      closed = true; clearInterval(timer);
+      for (const entry of entries.values()) { if (active(entry)) finish(entry, 'failed', 'SERVER_STOPPED'); else entry.controller.abort(); }
+      await Promise.all(writes); entries.clear();
+    },
     async create(owner: string, sessionHash: string, communityAccountId?: string) {
       if (closed) throw new ApiError(503, 'QR_UNAVAILABLE');
       cleanup();
       if ([...entries.values()].some((entry) => entry.owner === owner && active(entry))) throw new ApiError(409, 'QR_ALREADY_ACTIVE');
       if (entries.size >= capacity) throw new ApiError(503, 'QR_CAPACITY');
-      const entry: Entry = { id: randomUUID(), owner, sessionHash, status: 'creating', expiresAt: now() + lifetime,
+      const entry: Entry = { id: randomUUID(), owner, sessionHash, status: 'creating', expiresAt: now() + lifetime, createdAt: new Date(now()).toISOString(),
         device: createDevice(), controller: new AbortController(), nextPoll: 0, polls: 0, inFlight: true, committing: false };
       entries.set(entry.id, entry);
       try {
@@ -77,9 +92,9 @@ export function qrService(community: ReturnType<typeof communityService>, option
         if (!Number.isFinite(ticket.expiresAt)) throw new ProbeError('protocol', 'createQr');
         entry.expiresAt = Math.min(entry.expiresAt, ticket.expiresAt);
         assertLive(entry);
-        entry.ticket = ticket; entry.status = 'waiting'; entry.nextPoll = now() + interval; entry.inFlight = false;
+        entry.ticket = ticket; entry.status = 'waiting'; entry.nextPoll = now() + interval; entry.inFlight = false; record(entry);
         return { session: view(entry), qrUrl: ticket.url };
-      } catch (error) { entries.delete(entry.id); entry.controller.abort(); throw error; }
+      } catch (error) { failed(entry, error); entries.delete(entry.id); entry.controller.abort(); throw error; }
     },
     get(owner: string, sessionHash: string, id: string) { return { session: view(owned(owner, sessionHash, id)) }; },
     cancel(owner: string, sessionHash: string, id: string) {
@@ -101,6 +116,7 @@ export function qrService(community: ReturnType<typeof communityService>, option
           // A delayed Init response must not regress a previously scanned session.
           if (entry.status !== 'scanned' || state.status === 'scanned') entry.status = state.status;
         } else {
+          entry.accountId = state.credentials.accountId;
           delete entry.ticket; entry.status = 'confirming';
           const account = await community.authorize(owner, state.credentials, entry.device, {
             sessionHash, now, claim: () => { assertLive(entry); entry.committing = true; },

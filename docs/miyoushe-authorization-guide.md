@@ -34,6 +34,8 @@
 
 ## 3. 备用：从 TeyvatGuide 获取包含 SToken 的 Cookie
 
+R29 起，可通过账号页或功能页的小按钮「状态与历史」打开弹窗，查看最近校验与任务结果。刷新显示只读本应用数据；反馈问题时可使用「复制诊断信息」，其中不含凭证，账号与 UID 已遮挡。详见 [状态与任务历史](r29-community-history.md)。
+
 适合 Windows / macOS 用户。TeyvatGuide 调查时仍维护扫码、验证码和 Cookie 登录，也提供“复制 Cookie”按钮。以下菜单名称依据当前源码，外部应用版本更新后可能调整。
 
 1. 从 [TeyvatGuide 项目主页](https://github.com/BTMuli/TeyvatGuide)进入其发布或下载渠道。Windows 可使用项目链接的微软商店版本，macOS 可使用项目 Release。

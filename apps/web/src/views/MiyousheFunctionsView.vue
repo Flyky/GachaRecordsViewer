@@ -5,6 +5,7 @@ import type { CheckinJob, FeatureSettings } from '@gacha/contracts';
 import { operationLabel, operationMessage, useOperation } from '../operations.js';
 import GenshinTopup from '../components/GenshinTopup.vue';
 import AutoCheckin from '../components/AutoCheckin.vue';
+import CommunityHistory from '../components/CommunityHistory.vue';
 import { userRequest } from '../auth.js';
 const topupEnabled = ref(false), featureError = ref('');
 let active = true, featureEpoch = 0;
@@ -30,6 +31,9 @@ const resultLabel = (status: string) => ({ pending: '等待处理', signed: '签
       统一处理已添加的米游社账号，不受侧边栏当前游戏档案限制。
     </p>
   </section>
+  <div class="button-row">
+    <CommunityHistory />
+  </div>
   <section class="surface account-form">
     <h2>游戏每日签到</h2><p class="muted">
       一键检查所有已添加米游社账号下的国服原神、星穹铁道、绝区零角色，未签到的逐个签到；官服和渠道服分别处理。

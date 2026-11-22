@@ -85,6 +85,10 @@ for (const driver of ['sqlite', 'postgres'] as const) {
       expect((await communityRepository(connection).get('a', accountId)).encrypted_value).not.toContain('fixture-private');
       expect(new Set(calls.map((call) => call.device)).size).toBe(1);
       expect(calls.some((call) => /genAuthKey|getGachaLog/.test(call.path))).toBe(false);
+      const journal = await get('/api/community/history?kind=authorization');
+      expect(journal.json().tasks).toHaveLength(1);
+      expect(journal.json().tasks[0]).toMatchObject({ kind: 'authorization', source: 'qr', status: 'completed', accountId: identity });
+      expect(journal.body).not.toMatch(/fixture-private|cookie_token|qrUrl|encrypted_value/);
       await app.close(); connection = await openConnection(config); app = await openApp();
       expect((await get(path(id))).statusCode).toBe(404); expect((await reveal(accountId)).json().value).toBe(token);
       expect(logs).not.toMatch(/fixture-private|qrUrl|encrypted_value/);

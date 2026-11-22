@@ -6,6 +6,7 @@ import type { CommunityAccount, CommunityAccountsResponse } from '@gacha/contrac
 import CredentialPanel from '../components/CredentialPanel.vue';
 import QrAuthorization from '../components/QrAuthorization.vue';
 import SyncPanel from '../components/SyncPanel.vue';
+import CommunityHistory from '../components/CommunityHistory.vue';
 import { ApiError, userRequest } from '../auth.js';
 import { capabilityLabel, communityError, displayTime } from '../community.js';
 import { currentProfile, refreshProfiles, regionLabel, selectProfile } from '../profiles.js';
@@ -119,7 +120,7 @@ void load();
       @click="load()"
     >
       更新账号列表
-    </NButton><RouterLink
+    </NButton><CommunityHistory /><RouterLink
       class="text-link"
       to="/help/miyoushe"
     >

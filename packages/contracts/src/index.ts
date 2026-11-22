@@ -136,9 +136,25 @@ export type CheckinGame = 'hk4e_cn' | 'hkrpg_cn' | 'nap_cn';
 export interface CheckinResult {
   communityAccountId: string; accountId: string; game: CheckinGame | null; uid: string | null; region: string | null; nickname: string | null;
   status: 'pending' | 'signed' | 'already_signed' | 'no_roles' | 'failed' | 'verification_required'; code: string | null;
+  failure?: CommunityTaskFailure;
 }
 export interface CheckinJob extends OperationJob { results: CheckinResult[]; accountsCompleted: number; accountsTotal: number }
 export interface CheckinJobResponse { job: CheckinJob | null }
+export interface CommunityTaskFailure { code: string; stage?: string; upstreamCode?: number }
+export type CommunityTaskKind = 'authorization' | 'validation' | 'checkin' | 'sync';
+export interface CommunityHistoryTask {
+  id: string; kind: CommunityTaskKind; source: 'qr' | 'manual' | 'automatic';
+  status: 'queued' | 'running' | 'completed' | 'partial' | 'failed' | 'cancelled' | 'expired' | 'verification_required' | 'interrupted';
+  createdAt: string; finishedAt: string | null; communityAccountId: string | null; accountId: string | null; uid: string | null;
+  failure?: CommunityTaskFailure;
+  counts: Partial<Record<'fetched' | 'inserted' | 'duplicates' | 'enriched' | 'signed' | 'alreadySigned' | 'failed', number>>;
+  details: { accountId?: string; uid?: string; game?: CheckinGame; pool?: string; status: string; failure?: CommunityTaskFailure }[];
+}
+export interface CommunityHistoryResponse {
+  generatedAt: string; accounts: CommunityAccount[]; tasks: CommunityHistoryTask[]; total: number; page: number; pageSize: number;
+  active: CommunityHistoryTask[]; storageWarning: boolean;
+  latest: { communityAccountId: string; authorization: string | null; sync: string | null; checkin: string | null }[];
+}
 export const AUTO_CHECKIN_MIN_MINUTE = 90;
 export const AUTO_CHECKIN_MAX_MINUTE = 1350;
 export const AUTO_CHECKIN_STEP_MINUTE = 10;

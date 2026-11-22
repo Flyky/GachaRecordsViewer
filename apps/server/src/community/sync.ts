@@ -5,6 +5,7 @@ import { gameTime, genshinMetadata, pityGroup, type MetadataCatalog } from '@gac
 import { MiyousheClient, ProbeError, type DeviceContext } from '@gacha/providers';
 import { resolveRawMetadata, type ImportRecord, type RawMetadata } from '@gacha/uigf';
 import { ApiError } from '../auth/security.js';
+import { failureDetails } from '../tasks.js';
 import type { communityService } from './service.js';
 
 export const SYNC_POOLS: SyncPool[] = ['100', '200', '301', '302', '500'];
@@ -94,7 +95,7 @@ export async function syncService(connection: DatabaseConnection, community: Ret
           }
           authkey = '';
         } catch (error) {
-          pool.status = 'failed'; pool.code = failure(error); await save('running');
+          pool.status = 'failed'; pool.code = failure(error); pool.failure = failureDetails(error); await save('running');
           if (fatal(error)) throw error;
         }
       }
@@ -103,6 +104,7 @@ export async function syncService(connection: DatabaseConnection, community: Ret
       await save(!failed ? 'completed' : state.pools.some((pool) => pool.status === 'completed' || pool.inserted > 0) ? 'partial' : 'failed', failed?.code ?? null);
     } catch (error) {
       const code = stopping ? 'SERVER_STOPPED' : failure(error);
+      state.failure = failureDetails(error);
       for (const pool of state.pools) if (pool.status !== 'completed') { pool.status = 'failed'; pool.code ??= code; }
       state.finishedAt = timestamp();
       await save(stopping ? 'interrupted' : state.pools.some((pool) => pool.status === 'completed' || pool.inserted > 0) ? 'partial' : 'failed', code);

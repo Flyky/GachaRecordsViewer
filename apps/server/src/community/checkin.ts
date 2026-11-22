@@ -2,15 +2,19 @@ import { randomUUID } from 'node:crypto';
 import type { CheckinJob, CheckinResult } from '@gacha/contracts';
 import { GameCheckinClient, ProbeError, type CheckinSession, type DeviceContext } from '@gacha/providers';
 import { ApiError } from '../auth/security.js';
-import { operationCode, ownedTaskQueue, requestPacer, type PaceOptions } from '../tasks.js';
+import { failureDetails, operationCode, ownedTaskQueue, requestPacer, type PaceOptions } from '../tasks.js';
 import type { communityService } from './service.js';
 import type { AutoCheckinOptions } from './auto-checkin.js';
 
 type Client = Pick<GameCheckinClient, 'getCookieToken' | 'listRoles' | 'status' | 'sign'>;
-export interface CheckinOptions extends PaceOptions { client?: (device: DeviceContext, signal: AbortSignal) => Client; automatic?: AutoCheckinOptions }
+export interface CheckinOptions extends PaceOptions {
+  client?: (device: DeviceContext, signal: AbortSignal) => Client; automatic?: AutoCheckinOptions;
+  history?: (owner: string, job: CheckinJob, automatic: boolean) => Promise<void>;
+}
 export function checkinService(community: ReturnType<typeof communityService>, options: CheckinOptions = {}, now = Date.now) {
   const pace = requestPacer(options), timestamp = () => new Date(now()).toISOString();
   let observer: ((owner: string, job: CheckinJob) => Promise<void>) | undefined;
+  const sources = new Map<string, boolean>();
   const tasks = ownedTaskQueue<CheckinJob, { notAfter?: number }>(async (owner, job, payload, signal) => {
     if (payload.notAfter !== undefined && now() > payload.notAfter) throw new ApiError(422, 'AUTO_CHECKIN_WINDOW_MISSED');
     const accounts = await community.list(owner); job.accountsTotal = accounts.length;
@@ -60,25 +64,31 @@ export function checkinService(community: ReturnType<typeof communityService>, o
             row.status = already ? 'already_signed' : 'signed';
           } catch (error) {
             signal.throwIfAborted();
-            row.status = error instanceof ProbeError && error.code === 'verification_required' ? 'verification_required' : 'failed'; row.code = operationCode(error);
+            row.status = error instanceof ProbeError && error.code === 'verification_required' ? 'verification_required' : 'failed'; row.code = operationCode(error); row.failure = failureDetails(error);
           } finally { job.updatedAt = timestamp(); }
         }
       } catch (error) {
         signal.throwIfAborted();
         job.results.push({ communityAccountId: account.id, accountId: account.accountId, game: null, uid: null, region: null, nickname: null,
-          status: error instanceof ProbeError && error.code === 'verification_required' ? 'verification_required' : 'failed', code: operationCode(error) });
+          status: error instanceof ProbeError && error.code === 'verification_required' ? 'verification_required' : 'failed', code: operationCode(error), failure: failureDetails(error) });
       } finally {
         job.accountsCompleted++; job.updatedAt = timestamp();
         if (job.results.length === first && !signal.aborted) job.code = 'CHECKIN_NO_RESULT';
       }
     }
     job.status = job.results.some((row) => row.status === 'failed' || row.status === 'verification_required') ? 'partial' : 'completed';
-  }, now, async (owner, job) => { await observer?.(owner, job); });
+  }, now, async (owner, job) => {
+    await options.history?.(owner, job, sources.get(job.id) ?? false); sources.delete(job.id); await observer?.(owner, job);
+  });
   return {
     create(owner: string, id: string = randomUUID(), notAfter?: number) {
       const at = timestamp();
-      return tasks.create(owner, { id, status: 'queued', createdAt: at, updatedAt: at, finishedAt: null, code: null,
-        results: [], accountsCompleted: 0, accountsTotal: 0 }, notAfter === undefined ? {} : { notAfter });
+      sources.set(id, notAfter !== undefined);
+      try {
+        const job = tasks.create(owner, { id, status: 'queued', createdAt: at, updatedAt: at, finishedAt: null, code: null,
+          results: [], accountsCompleted: 0, accountsTotal: 0 }, notAfter === undefined ? {} : { notAfter });
+        void options.history?.(owner, job, notAfter !== undefined).catch(() => undefined); return job;
+      } catch (error) { sources.delete(id); throw error; }
     },
     get: tasks.get, cancel: tasks.cancel, close: tasks.close,
     observe: (listener: typeof observer) => { observer = listener; },

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { SyncJob, SyncPool, SyncPoolProgress } from '@gacha/contracts';
+import type { SyncJob, SyncPool, SyncPoolProgress, CommunityTaskFailure } from '@gacha/contracts';
 import type { ImportRecord, MetadataCatalog } from '@gacha/uigf';
 import { sql } from 'drizzle-orm';
 import { mergeOnlineRecords } from './imports.js';
@@ -7,10 +7,11 @@ import type { ProfileRow } from './repositories.js';
 import type { DatabaseConnection, SqlExecutor } from './types.js';
 
 export class SyncError extends Error { constructor(readonly code: string) { super(code); } }
-export interface PoolState extends SyncPoolProgress { cursor: string; newestId: string | null; checkpoint: string | null }
+export interface PoolState extends SyncPoolProgress { cursor: string; newestId: string | null; checkpoint: string | null; failure?: CommunityTaskFailure }
 export interface SyncState {
   version: 1; communityAccountId: string; credentialId: string; uid: string; region: string;
   mode: SyncJob['mode']; updatedAt: string; finishedAt: string | null; retryOf: string | null; pools: PoolState[];
+  failure?: CommunityTaskFailure;
 }
 export interface StoredJob { id: string; owner_id: string; profile_id: string; status: SyncJob['status']; progress_json: string; failure_code: string | null; created_at: string }
 export const syncState = (row: StoredJob): SyncState => {
@@ -52,6 +53,7 @@ export function syncRepository(connection: DatabaseConnection, catalog?: Metadat
     get: (owner: string, id: string) => transaction(owner, (tx) => owned(tx, owner, id)),
     list: (owner: string, profileId?: string) => transaction(owner, (tx) => tx.query<StoredJob>(sql`SELECT * FROM sync_jobs WHERE owner_id=${owner}
       ${profileId ? sql`AND profile_id=${profileId}` : sql``} ORDER BY created_at DESC, id DESC LIMIT 20`)),
+    history: (owner: string) => transaction(owner, (tx) => tx.query<StoredJob>(sql`SELECT * FROM sync_jobs WHERE owner_id=${owner} ORDER BY created_at DESC, id DESC LIMIT 100`)),
     next: async () => (await connection.executor.query<StoredJob>(sql`SELECT * FROM sync_jobs WHERE status='queued' ORDER BY created_at, id LIMIT 1`))[0],
     assertActive: (owner: string, id: string) => transaction(owner, async (tx) => { await active(tx, owner, id); }),
     create: (owner: string, profileId: string, state: SyncState, createdAt: string) => connection.transaction(async (tx) => {

@@ -1,6 +1,6 @@
 import { CommunityError, SyncError } from '@gacha/db';
 import { ProbeError } from '@gacha/providers';
-import type { AutoCheckinInput, CredentialKind, SyncPool, TopupMethod } from '@gacha/contracts';
+import type { AutoCheckinInput, CommunityTaskKind, CredentialKind, SyncPool, TopupMethod } from '@gacha/contracts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { AuthOptions } from '../auth/routes.js';
 import { AuthLimiter } from '../auth/security.js';
@@ -10,6 +10,7 @@ import { syncService, SYNC_POOLS, type SyncOptions } from './sync.js';
 import { checkinService, type CheckinOptions } from './checkin.js';
 import { autoCheckinService } from './auto-checkin.js';
 import { topupService, type TopupOptions } from './topup.js';
+import { communityHistoryService, diagnosticReport } from './history.js';
 
 const identifier = { type: 'string', minLength: 1, maxLength: 128 };
 const params = { type: 'object', required: ['accountId'], additionalProperties: false, properties: { accountId: identifier } };
@@ -17,13 +18,14 @@ const input = { type: 'object', required: ['input'], additionalProperties: false
 const noBody = { type: 'object', additionalProperties: false, properties: {} };
 export async function registerCommunity(app: FastifyInstance, auth: AuthOptions, options: CommunityOptions & { qr?: QrOptions; sync?: SyncOptions; checkin?: CheckinOptions; topup?: TopupOptions } = {}) {
   const service = communityService(auth.connection, auth.credentialKey, options, auth.now), limiter = new AuthLimiter(auth.now ?? Date.now);
-  const qr = qrService(service, options.qr, auth.now), qrLimiter = new AuthLimiter(auth.now ?? Date.now);
+  const history = await communityHistoryService(auth.connection, service.list, auth.now);
+  const qr = qrService(service, { ...options.qr, history: history.qr }, auth.now), qrLimiter = new AuthLimiter(auth.now ?? Date.now);
   const sync = await syncService(auth.connection, service, options.sync, auth.now, auth.metadataCatalog), syncLimiter = new AuthLimiter(auth.now ?? Date.now);
-  const checkin = checkinService(service, options.checkin, auth.now);
+  const checkin = checkinService(service, { ...options.checkin, history: history.checkin }, auth.now);
   const autoCheckin = autoCheckinService(auth.connection, checkin, options.checkin?.automatic, auth.now);
   checkin.observe(autoCheckin.finished);
   const topup = topupService(auth.connection, auth.credentialKey, service, options.topup, auth.now, auth.genshinTopupEnabled);
-  app.addHook('onClose', async () => { await autoCheckin.close(); checkin.observe(undefined); await topup.close(); await checkin.close(); await sync.close(); qr.close(); service.close(); });
+  app.addHook('onClose', async () => { await autoCheckin.close(); checkin.observe(undefined); await topup.close(); await checkin.close(); await sync.close(); await qr.close(); await history.close(); service.close(); });
   const owner = (request: FastifyRequest) => request.principal!.user!.id;
   const limit = async (request: FastifyRequest) => { limiter.consume(request.ip, `community:${owner(request)}`); };
   async function respond<T>(reply: FastifyReply, action: () => Promise<T>) {
@@ -39,6 +41,13 @@ export async function registerCommunity(app: FastifyInstance, auth: AuthOptions,
       throw error;
     }
   }
+  const historyQuery = { type: 'object', additionalProperties: false, properties: {
+    page: { type: 'string', pattern: '^[1-9][0-9]{0,3}$' }, kind: { type: 'string', enum: ['authorization', 'validation', 'checkin', 'sync'] }, account: identifier,
+  } };
+  app.get<{ Querystring: { page?: string; kind?: CommunityTaskKind; account?: string } }>('/api/community/history', {
+    onRequest: app.authenticateUser, schema: { querystring: historyQuery },
+  }, (request) => history.list(owner(request), { ...request.query, ...(request.query.page ? { page: Number(request.query.page) } : { page: 1 }) }));
+  app.get('/api/community/diagnostics', { onRequest: app.authenticateUser }, async (request) => diagnosticReport(await history.list(owner(request))));
   const jobParams = { type: 'object', required: ['jobId'], additionalProperties: false, properties: { jobId: identifier } };
   const uuid = { type: 'string', pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$' };
   const topupBody = (required: string[], properties: Record<string, unknown>) => ({ type: 'object', required, additionalProperties: false, properties });
@@ -111,13 +120,15 @@ export async function registerCommunity(app: FastifyInstance, auth: AuthOptions,
   app.get<{ Params: { accountId: string } }>('/api/community/accounts/:accountId', { onRequest: app.authenticateUser, schema: { params } },
     (request, reply) => respond(reply, async () => ({ account: await service.get(owner(request), request.params.accountId) })));
   app.post<{ Body: { input: string } }>('/api/community/accounts', { onRequest: app.authenticateUser, preHandler: limit, bodyLimit: 32768, schema: { body: input } },
-    (request, reply) => respond(reply, async () => { const account = await service.import(owner(request), request.body.input); reply.code(201); return { account }; }));
+    (request, reply) => respond(reply, async () => { const account = await history.track(owner(request), 'authorization', undefined, () => service.import(owner(request), request.body.input)); reply.code(201); return { account }; }));
   app.post<{ Params: { accountId: string }; Body: { input: string } }>('/api/community/accounts/:accountId/credentials', {
     onRequest: app.authenticateUser, preHandler: limit, bodyLimit: 32768, schema: { params, body: input },
-  }, (request, reply) => respond(reply, async () => ({ account: await service.import(owner(request), request.body.input, request.params.accountId) })));
+  }, (request, reply) => respond(reply, async () => ({ account: await history.track(owner(request), 'authorization', request.params.accountId,
+    () => service.import(owner(request), request.body.input, request.params.accountId)) })));
   app.post<{ Params: { accountId: string }; Body: { profileId?: string } }>('/api/community/accounts/:accountId/validate', {
     onRequest: app.authenticateUser, preHandler: limit, schema: { params, body: { type: 'object', additionalProperties: false, properties: { profileId: identifier } } },
-  }, (request, reply) => respond(reply, async () => ({ account: await service.validate(owner(request), request.params.accountId, request.body.profileId) })));
+  }, (request, reply) => respond(reply, async () => ({ account: await history.track(owner(request), 'validation', request.params.accountId,
+    () => service.validate(owner(request), request.params.accountId, request.body.profileId)) })));
   app.post<{ Params: { accountId: string }; Body: { type: CredentialKind } }>('/api/community/accounts/:accountId/reveal', {
     onRequest: app.authenticateUser, schema: { params, body: { type: 'object', required: ['type'], additionalProperties: false, properties: { type: { type: 'string', enum: ['stoken', 'ltoken', 'cookieToken'] } } } },
   }, (request, reply) => respond(reply, async () => service.reveal(owner(request), request.params.accountId, request.body.type)));
