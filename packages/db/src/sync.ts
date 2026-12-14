@@ -1,3 +1,4 @@
+import { recordActivity } from './activity.js';
 import { randomUUID } from 'node:crypto';
 import type { SyncJob, SyncPool, SyncPoolProgress, CommunityTaskFailure } from '@gacha/contracts';
 import type { ImportRecord, MetadataCatalog } from '@gacha/uigf';
@@ -81,6 +82,7 @@ export function syncRepository(connection: DatabaseConnection, catalog?: Metadat
       const row = await owned(tx, owner, id);
       if (!['queued', 'running', 'retrying'].includes(row.status)) return false;
       await tx.execute(sql`UPDATE sync_jobs SET status=${status}, progress_json=${JSON.stringify(state)}, failure_code=${code} WHERE owner_id=${owner} AND id=${id}`);
+      if ((status === 'completed' || status === 'partial') && state.finishedAt) await recordActivity(tx, owner, 'refresh', state.finishedAt);
       return true;
     }),
     page: (owner: string, id: string, state: SyncState, pool: SyncPool, incoming: ImportRecord[]) => transaction(owner, async (tx) => {

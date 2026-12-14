@@ -54,6 +54,44 @@ beforeEach(async () => {
 });
 afterEach(async () => { release?.(); await app?.close(); deployment?.credentialKey.fill(0); await fixture?.cleanup(); });
 
+it('limits account details to admins and counts each Genshin profile under its own owner', async () => {
+  const before = calls, repo = deployment.repositories;
+  const profile = (await repo.profiles.list('a'))[0]!;
+  const input = { game: 'hk4e', uid: '123456789', timezone: 8 };
+  const other = await repo.profiles.create('b', input);
+  await repo.profiles.create('a', { ...input, uid: '123456790' });
+  await repo.profiles.create('a', { ...input, game: 'hkrpg' });
+  const record = (id: string) => ({ id, itemId: '11301', gachaType: '301', pityGroup: '301',
+    timeLocal: '2026-10-26 12:00:00', timeUtc: '2026-10-26T04:00:00.000Z', rank: 3, source: 'fixture' });
+  await repo.records.insertBatch('a', profile.id, [record('1'), record('2')]);
+  await repo.records.insertBatch('b', other.id, [record('1')]);
+  expect((await get('/admin/users/a', a)).statusCode).toBe(401);
+  expect((await get('/admin/users/unknown', admin)).statusCode).toBe(404);
+  const list = await get('/admin/users', admin);
+  expect(list.json().users).toMatchObject([{ id: 'a', communityCount: 1, lastLoginAt: expect.any(String) }, { id: 'b', communityCount: 0 }]);
+  expect(list.body).not.toContain('communityAccounts');
+  const detail = await get('/admin/users/a', admin);
+  expect(detail.headers['cache-control']).toBe('no-store');
+  expect(detail.json()).toMatchObject({ communityAccounts: ['12345'], lastLoginAt: list.json().users[0].lastLoginAt,
+    lastRefreshAt: null, lastCheckinAt: null, profiles: [
+      { uid: '123456789', accountId: '12345', recordCount: 2 }, { uid: '123456790', accountId: null, recordCount: 0 },
+    ] });
+  expect(detail.body).not.toMatch(/fixture-private|credential|password_hash|mid|token|encrypted/i);
+  expect((await get('/admin/users/b', admin)).json()).toMatchObject({ communityAccounts: [], profiles: [{ accountId: null, recordCount: 1 }] });
+  expect(calls).toBe(before);
+});
+
+it('keeps the latest actual check-in when later tasks only confirm a prior sign-in', async () => {
+  const repo = communityHistoryRepository(deployment.connection);
+  const at = new Date().toISOString();
+  const job: CommunityHistoryTask = { id: 'checkin:first', kind: 'checkin', source: 'automatic', status: 'completed',
+    createdAt: at, finishedAt: at, communityAccountId: null, accountId: null, uid: null, counts: { signed: 1 }, details: [] };
+  await repo.save('a', job);
+  await repo.save('a', { ...job, id: 'checkin:next', finishedAt: new Date(Date.now() + 5000).toISOString(), counts: { signed: 0, alreadySigned: 1 } });
+  expect((await get('/admin/users/a', admin)).json().lastCheckinAt).toBe(at);
+  expect((await get('/admin/users/b', admin)).json().lastCheckinAt).toBeNull();
+});
+
 it('serves cached owner-scoped states and paginated history without requesting Miyoushe or exposing credentials', async () => {
   const before = calls;
   const response = await get('/community/history'); expect(response.statusCode).toBe(200); expect(response.headers['cache-control']).toBe('no-store');
@@ -135,6 +173,7 @@ it('includes native persisted sync results and safe protocol failure details wit
   expect(success.latest[0].sync).toEqual(expect.any(String));
   mode = 'sync-error'; expect((await post(`/profiles/${profile}/sync`, { pools: ['301'] })).statusCode).toBe(202);
   await expect.poll(async () => (await get('/community/history?kind=sync')).json().tasks[0]?.status).toBe('failed');
+  expect((await get('/admin/users/a', admin)).json().lastRefreshAt).toBe(success.tasks[0].finishedAt);
   const result = await get('/community/history?kind=sync');
   expect(result.json().tasks[0]).toMatchObject({ failure: { stage: 'exchange', code: 'MIYOUSHE_AUTH_INVALID', upstreamCode: -3260 } });
   expect(result.body).not.toMatch(/fixture-private|credentialId|"authkey"\s*:|cursor|checkpoint/);

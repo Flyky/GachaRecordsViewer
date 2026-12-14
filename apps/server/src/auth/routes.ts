@@ -1,7 +1,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import type { AccountPasswordResponse, AdminSessionResponse, AdminUsersResponse, LocalUser, UserSessionResponse } from '@gacha/contracts';
-import { PersistenceError, repositories, type DatabaseConnection, type UserRow } from '@gacha/db';
+import { adminUsersRepository, PersistenceError, repositories, type DatabaseConnection, type UserRow } from '@gacha/db';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { MetadataCatalog, BannerSnapshot } from '@gacha/gacha-core';
 import { ApiError, AuthLimiter, digest, equalSecret, hashPassword, INITIAL_PASSWORD, verifyPassword } from './security.js';
@@ -107,7 +107,7 @@ export async function registerAuth(app: FastifyInstance, options: AuthOptions) {
     await repo.sessions.removeExpired(new Date(now()).toISOString());
     const token = randomBytes(32).toString('base64url');
     const ttl = kind === 'admin' ? 8 * 3600 : 7 * 24 * 3600;
-    await repo.sessions.create({ idHash: digest(token), kind, ...(user ? { ownerId: user.id } : {}),
+    await repo.sessions.create({ idHash: digest(token), kind, ...(user ? { ownerId: user.id, loginAt: new Date(now()).toISOString() } : {}),
       authVersion: user ? String(user.session_version) : options.adminSessionVersion, expiresAt: new Date(now() + ttl * 1000).toISOString() });
     reply.setCookie(cookieName(kind), token, { ...cookieOptions, maxAge: ttl });
     return tokenCsrf(kind, token);
@@ -151,7 +151,15 @@ export async function registerAuth(app: FastifyInstance, options: AuthOptions) {
     clearCookie(reply, 'user'); return reply.code(204).send();
   });
 
-  app.get('/api/admin/users', { preHandler: requireAdmin }, async () => ({ users: (await repo.users.list()).map(publicUser) } satisfies AdminUsersResponse));
+  const adminUsers = adminUsersRepository(options.connection);
+  app.get('/api/admin/users', { preHandler: requireAdmin }, async () => ({ users: await adminUsers.list() } satisfies AdminUsersResponse));
+  app.get<{ Params: { id: string } }>('/api/admin/users/:id', { preHandler: requireAdmin,
+    schema: { params: { type: 'object', required: ['id'], properties: { id: { type: 'string', minLength: 1, maxLength: 64 } } } },
+  }, async (request) => {
+    const user = await adminUsers.detail(request.params.id);
+    if (!user) throw new ApiError(404, 'USER_NOT_FOUND');
+    return user;
+  });
   app.post<{ Body: { username: string } }>('/api/admin/users', { preHandler: requireAdmin, bodyLimit: 1024,
     schema: { body: { type: 'object', required: ['username'], additionalProperties: false,
       properties: { username: { type: 'string', minLength: 3, maxLength: 64 } } } },

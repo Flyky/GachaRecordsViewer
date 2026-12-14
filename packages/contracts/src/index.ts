@@ -15,7 +15,18 @@ export interface LocalUser {
 
 export interface UserSessionResponse { user: LocalUser; csrfToken: string }
 export interface AdminSessionResponse { admin: { username: 'admin' }; csrfToken: string }
-export interface AdminUsersResponse { users: LocalUser[] }
+export interface AdminUserSummary extends LocalUser {
+  communityCount: number;
+  lastLoginAt: string | null;
+}
+export interface AdminUsersResponse { users: AdminUserSummary[] }
+export interface AdminUserDetail extends AdminUserSummary {
+  lastRefreshAt: string | null;
+  lastCheckinAt: string | null;
+  communityAccounts: string[];
+  profiles: { accountId: string | null; uid: string; region: string; recordCount: number }[];
+}
+export type DictionarySource = 'github' | 'api';
 export interface AccountPasswordResponse { user: LocalUser; initialPassword: '12345678' }
 export interface ApiErrorResponse { error: { code: string } }
 

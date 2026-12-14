@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { DICTIONARY_RESOURCES, type DictionaryStatus } from '@gacha/contracts';
+import { DICTIONARY_RESOURCES, type DictionarySource, type DictionaryStatus } from '@gacha/contracts';
 import { metadataRepository, type DatabaseConnection } from '@gacha/db';
 import { createMetadataCatalog, genshinMetadata, type ItemMetadata, type MetadataCatalog, type MetadataSnapshot } from '@gacha/gacha-core';
 import type { FastifyInstance } from 'fastify';
@@ -27,10 +27,13 @@ async function readJson(response: Response) {
   finally { reader.releaseLock(); }
 }
 
-export async function downloadDictionary(fetcher: typeof globalThis.fetch, signal: AbortSignal, now: number, proxy = ''): Promise<MetadataSnapshot> {
-  if (!proxy) return downloadApiDictionary(fetcher, signal, now);
+export async function downloadDictionary(fetcher: typeof globalThis.fetch, signal: AbortSignal, now: number, proxy = '', source: DictionarySource = 'github'): Promise<MetadataSnapshot> {
+  if (source === 'api') {
+    if (proxy) throw new ApiError(400, 'DATA_PROXY_INVALID');
+    return downloadApiDictionary(fetcher, signal, now);
+  }
   const pages = await requestPublicData('https://codeload.github.com/theBowja/genshin-db/tar.gz/refs/heads/main', readDictionaryArchive,
-    { fetch: fetcher, signal, proxy, proxyOnly: true, proxyUrl: 'https://github.com/theBowja/genshin-db/archive/refs/heads/main.tar.gz' });
+    { fetch: fetcher, signal, proxy, proxyOnly: Boolean(proxy), directTimeoutMs: 30000, proxyUrl: 'https://github.com/theBowja/genshin-db/archive/refs/heads/main.tar.gz' });
   return dictionarySnapshot(pages, now, 'genshin-db-github');
 }
 
@@ -99,10 +102,11 @@ export async function metadataService(connection: DatabaseConnection, options: M
   };
   return {
     catalog, status,
-    refresh: (useProxy = false) => {
+    refresh: (useProxy = false, source: DictionarySource = 'github') => {
+      if (useProxy && source !== 'github') throw new ApiError(400, 'DATA_PROXY_INVALID');
       const proxy = useProxy ? options.githubProxy?.() : '';
       if (useProxy && !proxy) throw new ApiError(400, 'DATA_PROXY_REQUIRED');
-      return execute((signal) => downloadDictionary(options.fetch ?? globalThis.fetch, signal, (options.now ?? Date.now)(), proxy));
+      return execute((signal) => downloadDictionary(options.fetch ?? globalThis.fetch, signal, (options.now ?? Date.now)(), proxy, source));
     },
     import: (sources: string[]) => execute(async () => {
       if (sources.length !== DICTIONARY_RESOURCES.length) throw new Error('Missing sources');
@@ -120,9 +124,9 @@ export async function metadataService(connection: DatabaseConnection, options: M
 
 export function registerMetadata(app: FastifyInstance, service: Awaited<ReturnType<typeof metadataService>>) {
   app.get('/api/admin/dictionary', { onRequest: app.authenticateAdmin }, async () => service.status());
-  app.post<{ Body: { useProxy?: boolean } }>('/api/admin/dictionary/refresh', { onRequest: app.authenticateAdmin,
-    schema: { body: { type: 'object', additionalProperties: false, properties: { useProxy: { type: 'boolean' } } } },
-  }, async (request) => service.refresh(request.body.useProxy));
+  app.post<{ Body: { useProxy?: boolean; source?: DictionarySource } }>('/api/admin/dictionary/refresh', { onRequest: app.authenticateAdmin,
+    schema: { body: { type: 'object', additionalProperties: false, properties: { source: { type: 'string', enum: ['github', 'api'] }, useProxy: { type: 'boolean' } } } },
+  }, async (request) => service.refresh(request.body.useProxy, request.body.source));
   app.post<{ Body: { sources: string[] } }>('/api/admin/dictionary/import', { onRequest: app.authenticateAdmin, bodyLimit: 40 * 1024 * 1024,
     schema: { body: { type: 'object', additionalProperties: false, required: ['sources'], properties: {
       sources: { type: 'array', minItems: 4, maxItems: 4, items: { type: 'string', minLength: 1, maxLength: 8 * 1024 * 1024 } },

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue';
-import { NButton, NTag } from 'naive-ui';
+import { NButton, NSwitch } from 'naive-ui';
 import type { FeatureSettings } from '@gacha/contracts';
 import { adminSession, errorMessage, getAdminFeatures, setGenshinTopup } from '../auth.js';
 const settings = shallowRef<FeatureSettings | null>(null), busy = ref(false), error = ref(''), notice = ref('');
@@ -21,25 +21,31 @@ onMounted(() => { void load(); });
 <template>
   <section class="surface dictionary-settings">
     <div class="list-heading">
-      <h2>功能开关</h2><NButton
+      <h2>原神充值</h2>
+      <NSwitch
+        v-if="settings"
+        :value="settings.genshinTopup"
         :loading="busy"
         :disabled="busy"
-        @click="load(!!settings)"
+        aria-label="原神充值"
+        @update:value="load(true)"
       >
-        {{ settings ? settings.genshinTopup ? '关闭充值功能' : '开启充值功能' : '读取功能设置' }}
+        <template #checked>
+          已开启
+        </template>
+        <template #unchecked>
+          已关闭
+        </template>
+      </NSwitch>
+      <NButton
+        v-else
+        :loading="busy"
+        :disabled="busy"
+        @click="load()"
+      >
+        读取功能设置
       </NButton>
     </div>
-    <p>
-      原神充值
-      <NTag
-        v-if="settings"
-        size="small"
-        :bordered="false"
-        :type="settings.genshinTopup ? 'success' : 'default'"
-      >
-        {{ settings.genshinTopup ? '已开启' : '已关闭' }}
-      </NTag>
-    </p>
     <p class="field-hint">
       控制米游社功能页是否显示原神充值卡片。关闭后也会禁止加载商品、核对信息和新下单；不会取消已创建的官方订单。设置重启后保留。
     </p>

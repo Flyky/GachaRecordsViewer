@@ -29,6 +29,13 @@
       "when": 1793771951908,
       "tag": "0003_chunky_ghost_rider",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797260594497,
+      "tag": "0004_user_activity",
+      "breakpoints": true
     }
   ]
 }

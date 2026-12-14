@@ -1,3 +1,4 @@
+import { recordActivity, signedAt } from './activity.js';
 import { sql } from 'drizzle-orm';
 import type { CommunityHistoryTask } from '@gacha/contracts';
 import type { DatabaseConnection, SqlExecutor } from './types.js';
@@ -32,6 +33,8 @@ export function communityHistoryRepository(connection: DatabaseConnection) {
       const active = (item: CommunityHistoryTask) => ['queued', 'running'].includes(item.status);
       const next = [...sorted.filter(active), ...sorted.filter((item) => !active(item))].slice(0, COMMUNITY_HISTORY_LIMIT).sort(order);
       await write(tx, owner, next);
+      const at = signedAt(entry);
+      if (at) await recordActivity(tx, owner, 'checkin', at);
     }),
     async recover(timestamp: string) {
       const owners = await connection.executor.query<{ id: string }>(sql`SELECT u.id FROM users u JOIN shared_snapshots s ON s.key=(${prefix} || u.id)`);

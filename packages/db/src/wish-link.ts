@@ -1,3 +1,4 @@
+import { recordActivity } from './activity.js';
 import { randomUUID } from 'node:crypto';
 import type { ImportRecord, MetadataCatalog } from '@gacha/uigf';
 import { sql } from 'drizzle-orm';
@@ -22,6 +23,7 @@ export function wishLinkRepository(connection: DatabaseConnection, catalog?: Met
       }
       const counts = await mergeOnlineRecords(tx, owner, profile, records, catalog, 'wish-link', assertActive);
       if (profile.region === 'unknown') await tx.execute(sql`UPDATE game_profiles SET region=${region} WHERE id=${profile.id} AND owner_id=${owner}`);
+      if (records.length) await recordActivity(tx, owner, 'refresh', new Date().toISOString());
       assertActive?.();
       return { profileId: profile.id, ...counts };
     }),

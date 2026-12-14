@@ -1,5 +1,5 @@
 import { computed, shallowRef } from 'vue';
-import type { AccountPasswordResponse, AdminSessionResponse, AdminUsersResponse, UserSessionResponse, DictionaryStatus, BannerStatus, FeatureSettings, DataSourceSettings } from '@gacha/contracts';
+import type { AccountPasswordResponse, AdminSessionResponse, AdminUsersResponse, AdminUserDetail, DictionarySource, UserSessionResponse, DictionaryStatus, BannerStatus, FeatureSettings, DataSourceSettings } from '@gacha/contracts';
 import { appUrl } from './base.js';
 
 type Role = 'user' | 'admin';
@@ -97,10 +97,11 @@ export async function changePassword(currentPassword: string, newPassword: strin
   await request<void>('/api/auth/password', 'user', { currentPassword, newPassword }); forgetUser('password-changed');
 }
 export const listUsers = () => request<AdminUsersResponse>('/api/admin/users', 'admin');
+export const getAdminUser = (id: string) => request<AdminUserDetail>(`/api/admin/users/${encodeURIComponent(id)}`, 'admin');
 export const createUser = (username: string) => request<AccountPasswordResponse>('/api/admin/users', 'admin', { username });
 export const resetPassword = (id: string) => request<AccountPasswordResponse>(`/api/admin/users/${encodeURIComponent(id)}/reset-password`, 'admin', {});
 export const getDictionary = () => request<DictionaryStatus>('/api/admin/dictionary', 'admin');
-export const refreshDictionary = (useProxy = false) => request<DictionaryStatus>('/api/admin/dictionary/refresh', 'admin', { useProxy }, 60000);
+export const refreshDictionary = (source: DictionarySource, useProxy = false) => request<DictionaryStatus>('/api/admin/dictionary/refresh', 'admin', { source, useProxy }, 60000);
 export const importDictionary = (sources: string[]) => request<DictionaryStatus>('/api/admin/dictionary/import', 'admin', { sources }, 60000);
 export const getBanners = () => request<BannerStatus>('/api/admin/banners', 'admin');
 export const getDataSources = () => request<DataSourceSettings>('/api/admin/data-sources', 'admin');
@@ -119,7 +120,7 @@ export function errorMessage(error: unknown) {
     INVALID_REQUEST: '请检查填写内容是否符合要求。', USER_NOT_FOUND: '该账号已不存在，请刷新列表。',
     ORIGIN_REJECTED: '当前访问地址与服务配置不一致，请使用正确的站点地址。', CSRF_REJECTED: '登录状态已变化，请刷新页面后重试。',
     DICTIONARY_BUSY: '字典正在刷新，请稍后重试。', DICTIONARY_UNAVAILABLE: '服务正在停止，请稍后重试。',
-    DICTIONARY_REFRESH_FAILED: '字典刷新失败，已保留原字典。请检查 genshin-db 网络连接，或在公共数据网络设置中保存可用的 GitHub 代理前缀后重试。',
+    DICTIONARY_REFRESH_FAILED: '字典刷新失败，已保留原字典。请检查网络或切换数据来源。若新字典缺少已有物品，也会拒绝更新。',
     BANNER_BUSY: '历史卡池正在刷新，请稍后重试。', BANNER_UNAVAILABLE: '服务正在停止，请稍后重试。',
     BANNER_CHARACTER_UNKNOWN: '历史卡池包含尚未收录的角色，请先刷新物品字典，再重试刷新历史卡池。',
     BANNER_REFRESH_FAILED: '历史卡池刷新失败，已保留原数据。请检查 GitHub 网络连接或已保存的代理服务；代理须支持 GitHub API 和原始文件。',

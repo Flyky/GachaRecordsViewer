@@ -749,10 +749,7 @@ h2 {
   min-width: 0;
 }
 
-.users-list strong {
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
+.admin-content .n-tab-pane { padding-top: 22px; }
 
 .data-stack { display: grid; gap: 24px; }
 .luck-pool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 14px; margin: 18px 0 12px; }

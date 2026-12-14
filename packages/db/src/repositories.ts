@@ -1,3 +1,4 @@
+import { recordActivity } from './activity.js';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { PersistenceError, type DatabaseConnection, type InstallationState, type SqlExecutor } from './types.js';
@@ -27,9 +28,12 @@ export function repositories(connection: DatabaseConnection) {
       async removeExpired(now: string) {
         await connection.executor.execute(sql`DELETE FROM sessions WHERE expires_at<=${now}`);
       },
-      async create(input: { idHash: string; kind: 'admin' | 'user'; ownerId?: string; authVersion: string; expiresAt: string }) {
-        await connection.executor.execute(sql`INSERT INTO sessions (id_hash, kind, owner_id, auth_version, expires_at)
-          VALUES (${input.idHash}, ${input.kind}, ${input.ownerId ?? null}, ${input.authVersion}, ${input.expiresAt})`);
+      async create(input: { idHash: string; kind: 'admin' | 'user'; ownerId?: string; authVersion: string; expiresAt: string; loginAt?: string }) {
+        await connection.transaction(async (tx) => {
+          if (input.kind === 'user' && input.ownerId && input.loginAt) await recordActivity(tx, input.ownerId, 'login', input.loginAt);
+          await tx.execute(sql`INSERT INTO sessions (id_hash, kind, owner_id, auth_version, expires_at)
+            VALUES (${input.idHash}, ${input.kind}, ${input.ownerId ?? null}, ${input.authVersion}, ${input.expiresAt})`);
+        });
       },
       async get(idHash: string) {
         return (await query<{ id_hash: string; kind: string; owner_id: string | null; auth_version: string; expires_at: string }>(sql`SELECT * FROM sessions WHERE id_hash=${idHash}`))[0];

@@ -65,6 +65,18 @@ describe('R04 authentication boundaries', () => {
     expect((await post('/api/auth/register', { username: 'public', password: '12345678' })).statusCode).toBe(404);
   });
 
+  it('only records a successful user login and keeps it after logout', async () => {
+    const admin = await adminLogin(), user = await create(admin);
+    const lastLogin = async () => (await app.inject({ url: '/api/admin/users/' + user.id, headers: { cookie: admin.cookie } })).json().lastLoginAt;
+    expect((await post('/api/auth/login', { username: user.username, password: 'wrong' })).statusCode).toBe(401);
+    expect(await lastLogin()).toBeNull();
+    const session = await login('user', user.username, '12345678');
+    const at = new Date(time).toISOString(); time += 12000;
+    await me(session);
+    await post('/api/auth/logout', {}, session);
+    expect(await lastLogin()).toBe(at);
+  });
+
   it('requires the correct role, allowed Origin and session-bound CSRF token', async () => {
     const admin = await adminLogin(); const user = await create(admin);
     const session = await login('user', 'friend', '12345678');

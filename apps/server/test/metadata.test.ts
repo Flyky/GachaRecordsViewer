@@ -56,7 +56,7 @@ describe('administrator runtime dictionary', () => {
     expect((await app.inject({ method: 'POST', url: `${prefix}/admin/dictionary/refresh`, payload: {}, headers: { origin, cookie: admin.cookie } })).statusCode).toBe(403);
     expect((await app.inject({ method: 'POST', url: `${prefix}/admin/dictionary/refresh`, payload: {}, headers: { origin: 'https://foreign.example', ...admin } })).statusCode).toBe(403);
     expect(calls).toHaveLength(0);
-    const refreshed = await post('/admin/dictionary/refresh', {});
+    const refreshed = await post('/admin/dictionary/refresh', { source: 'api' });
     expect(refreshed.statusCode).toBe(200);
     expect(refreshed.json()).toMatchObject({ storage: 'database', count: genshinMetadata.size + 1, updating: false });
     expect(calls).toHaveLength(4);
@@ -68,11 +68,13 @@ describe('administrator runtime dictionary', () => {
     const preview = await post('/uigf/preview', { document }, user);
     const imported = await post('/uigf/import', { document, profileIndexes: [0], previewToken: preview.json().previewToken }, user);
     expect(imported.statusCode).toBe(200);
+    const account = (await get('/admin/users')).json().users[0];
+    expect((await get('/admin/users/' + account.id)).json().lastRefreshAt).toEqual(expect.any(String));
     const profileId = imported.json().profiles[0].targetProfileId as string;
     expect((await get(`/profiles/${profileId}/records`, user)).json().records[0].name).toBeNull();
     expect((await get('/profiles', user)).json().profiles[0].metadataIncomplete).toBe(1);
     const oldPreview = await post('/uigf/preview', { document }, user);
-    const version = (await post('/admin/dictionary/refresh', {})).json().version;
+    const version = (await post('/admin/dictionary/refresh', { source: 'api' })).json().version;
     const query = await get(`/profiles/${profileId}/records`, user);
     expect(query.json().records[0]).toMatchObject({ itemId: extra.id, name: '测试新角色', rank: 5, metadataStatus: 'complete' });
     expect((await get(`/profiles/${profileId}/analysis/items`, user)).json().groups[0].items[0].name).toBe('测试新角色');
@@ -100,11 +102,11 @@ describe('administrator runtime dictionary', () => {
   });
 
   it('retains the active and persisted snapshot on network or incomplete-source failures', async () => {
-    const saved = (await post('/admin/dictionary/refresh', {})).json();
+    const saved = (await post('/admin/dictionary/refresh', { source: 'api' })).json();
     const rows = await deployment.connection.executor.query(sql`SELECT * FROM item_metadata ORDER BY item_id`);
     for (const failure of ['network', 'missing'] as const) {
       mode = failure;
-      const response = await post('/admin/dictionary/refresh', {});
+      const response = await post('/admin/dictionary/refresh', { source: 'api' });
       expect(response.statusCode).toBe(502); expect(response.json().error.code).toBe('DICTIONARY_REFRESH_FAILED');
       expect((await get('/admin/dictionary')).json()).toEqual(saved);
       expect(await deployment.connection.executor.query(sql`SELECT * FROM item_metadata ORDER BY item_id`)).toEqual(rows);
@@ -115,11 +117,11 @@ describe('administrator runtime dictionary', () => {
     let release!: () => void;
     gate = new Promise<void>((resolve) => { release = resolve; });
     const started = new Promise<void>((resolve) => { onFetch = resolve; });
-    const first = post('/admin/dictionary/refresh', {}).then((response) => response);
+    const first = post('/admin/dictionary/refresh', { source: 'api' }).then((response) => response);
     try {
       await started;
       expect((await get('/admin/dictionary')).json()).toMatchObject({ updating: true, storage: 'builtin' });
-      expect((await post('/admin/dictionary/refresh', {})).statusCode).toBe(409);
+      expect((await post('/admin/dictionary/refresh', { source: 'api' })).statusCode).toBe(409);
       expect((await post('/admin/dictionary/import', { sources: manualSources() })).statusCode).toBe(409);
     } finally { release(); }
     expect((await first).statusCode).toBe(200);
@@ -146,7 +148,12 @@ describe('administrator runtime dictionary', () => {
   it('never uses a saved proxy on the initial refresh and requires a configured prefix for explicit proxy requests', async () => {
     expect((await post('/admin/dictionary/refresh', { useProxy: true })).json().error.code).toBe('DATA_PROXY_REQUIRED');
     await post('/admin/data-sources', { githubProxy: 'https://proxy.example.test/' }); mode = 'network';
+    expect((await post('/admin/dictionary/refresh', { source: 'api', useProxy: true })).statusCode).toBe(400);
+    expect((await post('/admin/dictionary/refresh', { source: 'other' })).statusCode).toBe(400);
     expect((await post('/admin/dictionary/refresh', {})).statusCode).toBe(502);
+    expect(calls).toEqual(['https://codeload.github.com/theBowja/genshin-db/tar.gz/refs/heads/main']);
+    calls.length = 0;
+    expect((await post('/admin/dictionary/refresh', { source: 'api' })).statusCode).toBe(502);
     expect(calls).toHaveLength(4); expect(calls.every((value) => value.startsWith('https://genshin-db-api.vercel.app/'))).toBe(true);
     calls.length = 0;
     expect((await post('/admin/dictionary/refresh', { useProxy: true })).statusCode).toBe(502);
@@ -173,7 +180,7 @@ describe('administrator runtime dictionary', () => {
     expect((await app.inject({ url: publicUrl.pathname + publicUrl.search })).json().data.list[0]).toMatchObject({ item_id: '', name: extra.names['zh-cn'], rank_type: '5' });
     expect((await get(`/raw-backup/export/${profileId}`, admin)).statusCode).toBe(401);
     const backup = (await get(`/raw-backup/export/${profileId}`, user)).json(); expect(backup.profiles[0].list[0].item_id).toBeNull();
-    await post('/admin/dictionary/refresh', {});
+    await post('/admin/dictionary/refresh', { source: 'api' });
     expect((await get(`/profiles/${profileId}/records`, user)).json().records[0]).toMatchObject({ itemId: extra.id, metadataStatus: 'complete' });
     expect((await get(`/uigf/export/${profileId}`, user)).json().hk4e[0].list[0].item_id).toBe(extra.id);
     expect(await deployment.connection.executor.query(sql`SELECT * FROM gacha_records`)).toEqual(before);

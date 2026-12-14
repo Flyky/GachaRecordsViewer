@@ -6,7 +6,7 @@
 
 ## Debian 部署入口
 
-最新一轮：[R18 更新说明](docs/r18-updates.md)——三游戏国服一键签到、原神祈愿链接导入和本地获取手册／脚本。此前 [R17](docs/r17-updates.md) 提供在线字典、凭证 JSON 复制和统计卡片限高。更新源码后重新构建即可，配置保留，无数据库迁移。
+[R30 管理设置](docs/r30-admin.md) 增加字典来源切换、账号详情和活动时间。升级前请备份数据库及配置，重新构建并启动后会自动执行数据库迁移 0004。
 
 - [Debian：Docker 与原生 Node.js 完整步骤](docs/debian-deployment.md)
 - [容器备份、恢复与升级](docs/operations.md)

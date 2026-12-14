@@ -10,6 +10,7 @@ export const appState = sqliteTable('app_state', {
 export const users = sqliteTable('users', {
   id: text('id').primaryKey(), username: text('username').notNull(),
   passwordHash: text('password_hash').notNull(), isInitialPassword: integer('is_initial_password').notNull().default(1),
+  lastLoginAt: text('last_login_at'), lastRefreshAt: text('last_refresh_at'), lastCheckinAt: text('last_checkin_at'),
   sessionVersion: integer('session_version').notNull().default(1), createdAt: text('created_at').notNull(),
 }, (t) => [unique('users_username_unique').on(t.username),
   check('users_initial_boolean', sql`${t.isInitialPassword} IN (0, 1)`),

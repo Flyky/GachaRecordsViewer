@@ -1,3 +1,4 @@
+import { recordActivity } from './activity.js';
 import { randomUUID } from 'node:crypto';
 import type { GameProfileSummary, ImportProfileReport, ImportResultResponse } from '@gacha/contracts';
 import { decimalId, resolveRawMetadata, type DecodedUigf, type ExportProfile, type ImportProfile, type ImportRecord, type RawMetadata, type MetadataCatalog } from '@gacha/uigf';
@@ -149,8 +150,10 @@ export function uigfRepository(connection: DatabaseConnection, catalog?: Metadat
         report.dataVersion = (report.dataVersion ?? 0) + (entry.inserts.length || entry.updates.length ? 1 : 0);
       }
       const result = { batchId: randomUUID(), profiles: plans.map(({ report }) => report), skippedBlocks: input.skippedBlocks };
+      const at = new Date().toISOString();
       await tx.execute(sql`INSERT INTO import_batches (id, owner_id, file_hash, status, result_json, created_at)
-        VALUES (${result.batchId}, ${owner}, ${fileHash}, 'completed', ${JSON.stringify(result)}, ${new Date().toISOString()})`);
+        VALUES (${result.batchId}, ${owner}, ${fileHash}, 'completed', ${JSON.stringify(result)}, ${at})`);
+      await recordActivity(tx, owner, 'refresh', at);
       return result;
     }),
     snapshot,

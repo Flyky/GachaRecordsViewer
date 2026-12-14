@@ -86,6 +86,15 @@ it('stops the archive download after both locale subtrees and cancels the unused
   expect(offset).toBeLessThan(data.length / 2); expect(cancelled).toBe(true);
 });
 
+it('reads the GitHub archive directly by default', async () => {
+  const snapshot = await downloadDictionary(async (input) => {
+    expect(String(input)).toBe('https://codeload.github.com/theBowja/genshin-db/tar.gz/refs/heads/main');
+    return new Response(archive());
+  }, signal(), Date.now());
+  expect(snapshot.source.name).toBe('genshin-db-github');
+  expect(snapshot.items).toEqual(genshinMetadata.all());
+});
+
 it('uses only the same project archive for a confirmed proxy refresh, keeping Vercel URLs out of GHProxy', async () => {
   const calls: string[] = [], data = archive();
   const fetcher: typeof fetch = async (input) => {

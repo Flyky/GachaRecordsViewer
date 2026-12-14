@@ -59,6 +59,11 @@ for (const driver of ['sqlite', 'postgres'] as const) {
       const legacy = await openConnection(database);
       try {
         await legacy.executor.execute(sql`ALTER TABLE gacha_records DROP COLUMN metadata_json`);
+        await legacy.executor.execute(sql`ALTER TABLE users DROP COLUMN last_login_at`);
+        await legacy.executor.execute(sql`ALTER TABLE users DROP COLUMN last_refresh_at`);
+        await legacy.executor.execute(sql`ALTER TABLE users DROP COLUMN last_checkin_at`);
+        await legacy.executor.execute(sql`DROP TABLE payment_orders`);
+        await legacy.executor.execute(sql`DROP TABLE shared_snapshots`);
         const journal = driver === 'sqlite' ? sql`__drizzle_migrations` : sql`drizzle.__drizzle_migrations`;
         await legacy.executor.execute(sql`DELETE FROM ${journal} WHERE created_at > 1793020873000`);
       } finally { await legacy.close(); }
@@ -71,6 +76,10 @@ for (const driver of ['sqlite', 'postgres'] as const) {
       expect((await get('/api/ready')).statusCode).toBe(200);
       expect((await app!.inject({ url: '/accounts', headers: { accept: 'text/html' } })).headers['content-type']).toContain('text/html');
       expect((await get('/data/config.toml')).statusCode).toBe(404); expect((await get('/data/credential-key')).body).not.toContain(secret);
+      const owner = (await get('/api/auth/me', a)).json().user.id;
+      expect((await get('/api/admin/users/' + owner, admin)).json()).toMatchObject({
+        lastLoginAt: null, lastRefreshAt: expect.any(String), communityCount: 1, profiles: [{ recordCount: 2 }],
+      });
       const profiles = (await get('/api/profiles', a)).json().profiles;
       expect(profiles).toHaveLength(1); expect(profiles[0]).toMatchObject({ id: profileId, recordCount: 2, region: 'cn_gf01' });
       for (const path of [`/api/profiles/${profileId}/records`, `/api/profiles/${profileId}/analysis/monthly`, `/api/uigf/export/${profileId}`, `/api/community/accounts/${accountId}`]) expect((await get(path, b)).statusCode).toBe(404);
