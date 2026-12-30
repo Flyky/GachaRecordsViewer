@@ -1,11 +1,28 @@
-import { ref, watch } from 'vue';
-import type { GameProfileSummary, ProfilesResponse } from '@gacha/contracts';
+import { ref, shallowRef, watch } from 'vue';
+import type { FgoProfileSummary, GameProfileSummary, ProfilesResponse } from '@gacha/contracts';
 import { errorMessage, userRequest, userSession } from './auth.js';
 import { createProfileSelection } from './profileSelection.js';
 
 const genshin = createProfileSelection<GameProfileSummary>('genshin');
 export const { profiles, selectedProfileId, currentProfile, selectProfile } = genshin;
-export const fgo = createProfileSelection<{ id: string; name: string }>('fgo');
+export const fgo = createProfileSelection<FgoProfileSummary>('fgo');
+export const fgoLoading = ref(false), fgoError = ref('');
+export const fgoFriendPools = shallowRef(new Set<string>());
+let fgoGeneration = 0;
+export async function refreshFgoProfiles(select?: string) {
+  if (!owner) return;
+  const epoch = ++fgoGeneration;
+  fgoLoading.value = true; fgoError.value = '';
+  try {
+    const result = await userRequest<{ profiles: FgoProfileSummary[]; friendPoolIds: string[] }>('/api/fgo/profiles');
+    if (epoch !== fgoGeneration) return;
+    fgoFriendPools.value = new Set(result.friendPoolIds);
+    fgo.replace(result.profiles);
+    if (select) fgo.selectProfile(select);
+  } catch (error) {
+    if (epoch === fgoGeneration) fgoError.value = `无法更新御主档案。${errorMessage(error)}`;
+  } finally { if (epoch === fgoGeneration) fgoLoading.value = false; }
+}
 export const profilesLoading = ref(false), profilesError = ref('');
 let generation = 0, owner: string | undefined;
 export async function refreshProfiles() {
@@ -23,6 +40,7 @@ export async function refreshProfiles() {
   } finally { if (requestGeneration === generation) profilesLoading.value = false; }
 }
 watch(() => userSession.value?.user.id, (id) => {
+  fgoGeneration++; fgoLoading.value = false; fgoError.value = ''; fgoFriendPools.value = new Set();
   generation++; owner = id; genshin.reset(id); fgo.reset(id);
   profilesLoading.value = false; profilesError.value = '';
 }, { immediate: true, flush: 'sync' });

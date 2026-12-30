@@ -164,8 +164,8 @@ export function repositoryContract(name: string, create: () => Promise<{ connect
       const snapshot = await fgo.snapshot(a.id, id);
       expect(snapshot?.cache.replaced.userSvt).toEqual([{ userId: '9007199254740993007', svtId: '888', lv: '80' }]);
       expect(JSON.stringify(snapshot)).not.toMatch(/test-secret|test-private|authKey|deviceinfo|usk/);
-      expect(await fgo.saveLogin(a.id, login())).toEqual({ id, updated: false });
-      expect(await fgo.saveLogin(a.id, login(undefined, '01'))).toEqual({ id, updated: false });
+      expect(await fgo.saveLogin(a.id, login())).toEqual({ id, updated: false, addedPools: 0 });
+      expect(await fgo.saveLogin(a.id, login(undefined, '01'))).toEqual({ id, updated: false, addedPools: 0 });
       const invalid = login(undefined, '03');
       invalid.cache.replaced.userGacha[0]!.num = '-1';
       await expect(fgo.saveLogin(a.id, invalid)).rejects.toThrow('FGO_INVALID_NUMBER');

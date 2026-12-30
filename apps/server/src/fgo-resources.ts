@@ -62,6 +62,7 @@ async function resource<T extends { id: number }>(connection: DatabaseConnection
   }
   return {
     status, get: (id: string) => index.get(id),
+    idsWhere: (matches: (entry: T) => boolean) => [...index.values()].filter(matches).map(entry => String(entry.id)),
     refresh(sources?: string[]) {
       if (closed) throw new ApiError(503, 'FGO_RESOURCE_FAILED');
       if (pending) throw new ApiError(409, 'FGO_RESOURCE_BUSY');

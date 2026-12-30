@@ -1,0 +1,94 @@
+import { expect, it } from 'vitest';
+import { decodeFgoLogin, fgoLoginDocument } from '@gacha/contracts';
+import { fgoRepository } from '@gacha/db';
+import { temporaryDirectory } from '../../../packages/db/test/helpers.js';
+import { buildApp } from '../src/app.js';
+import { initializeDeployment } from '../src/deployment.js';
+import { fgoResourceService } from '../src/fgo-resources.js';
+
+const master = '9007199254740993007', secret = 'do-not-retain';
+const capture = (time = 1700000200, userId = master) => ({
+  response: [{ nid: 'login', resCode: '00', usk: secret, success: { token: secret } }], sign: secret,
+  cache: {
+    serverTime: time,
+    replaced: {
+      userGame: [{ userId, name: '御主', lv: '150', friendCode: '000123456', usk: secret, appuid: secret, deviceinfo: secret }],
+      mstTotalLogin: [{ script: 'biligame.net/' + secret }],
+      userGacha: [{ gachaId: '1', num: '8900' }, { gachaId: '5004541', num: '521' }, { gachaId: '25', num: '18' }],
+      userSvt: [{ id: '12', svtId: '106500', userId, skillLv1: '8', extra: secret }],
+      userSvtCollection: [{ svtId: '106500', costumeIds: [10] }], userItem: [{ userId, itemId: '1', num: '444' }],
+    },
+    updated: { user: [{ authKey: secret, secretKey: secret }], userGacha: [{ gachaId: '19', num: 30 }] },
+  },
+});
+
+it('projects a reusable CN login response before upload, excluding secrets and friendship summons', () => {
+  const decoded = decodeFgoLogin(capture());
+  expect([...decoded.counts.keys()]).toEqual(['5004541', '25']);
+  const doc = fgoLoginDocument({ ...decoded, source: 'file' });
+  expect(JSON.stringify(doc)).not.toContain(secret);
+  expect(doc.response).toEqual([{ nid: 'login', resCode: '00', success: {} }]);
+  expect(doc.cache.replaced.userGame[0]?.appuid).toBeNull();
+  expect(doc.cache.replaced.mstTotalLogin?.[0]?.script).toContain('biligame.net');
+  expect(doc.cache.updated.userGacha).toEqual([]);
+  expect(decodeFgoLogin(doc)).toEqual(decoded);
+  const bad = capture(); bad.cache.replaced.userItem[0]!.userId = '9';
+  expect(() => decodeFgoLogin(bad)).toThrow('FGO_MASTER_MISMATCH');
+  expect(() => decodeFgoLogin({ ...capture(), response: [] })).toThrow('FGO_INVALID_LOGIN');
+});
+
+it('merges only the signed-in user’s FGO data, backfills absent pools and exports only the newest projected snapshot', async () => {
+  const dir = await temporaryDirectory(), origin = 'https://viewer.example.test';
+  const deployment = await initializeDeployment({ dataDirectory: dir.directory, env: {} });
+  const resources = await fgoResourceService(deployment.connection);
+  await resources.banners.refresh([JSON.stringify([{ id: 25, name: '友情点召唤', type: 'friendPoint', openedAt: 1, closedAt: 2,
+    pickupId: 0, featuredSvtIds: [] }])]);
+  const app = await buildApp({ database: deployment.connection, auth: {
+    connection: deployment.connection, credentialKey: deployment.credentialKey, adminPassword: deployment.config.adminPassword,
+    adminSessionVersion: deployment.adminSessionVersion, publicUrl: origin + '/gacha/',
+  } });
+  const url = '/gacha/api/fgo/';
+  const login = async (username: string, admin = false) => {
+    const response = await app.inject({ method: 'POST', url: '/gacha/api/' + (admin ? 'admin' : 'auth') + '/login', headers: { origin },
+      payload: { username, password: admin ? deployment.config.adminPassword : '12345678' } });
+    return { origin, cookie: String(response.headers['set-cookie']).split(';')[0]!, 'x-csrf-token': response.json().csrfToken as string };
+  };
+  try {
+    const admin = await login('admin', true);
+    for (const username of ['test_a', 'test_b']) {
+      await app.inject({ method: 'POST', url: '/gacha/api/admin/users', headers: admin, payload: { username } });
+    }
+    const a = await login('test_a'), b = await login('test_b');
+    const save = (document: unknown, headers: Record<string, string> = a) =>
+      app.inject({ method: 'POST', url: url + 'login/import', headers, payload: { document } });
+    expect((await save(capture(), { origin })).statusCode).toBe(401);
+    expect((await save(capture(), { cookie: a.cookie, origin })).statusCode).toBe(403);
+    expect((await save(capture(9999999999))).statusCode).toBe(400);
+    const saved = await save(capture());
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({ updated: true, addedPools: 1 });
+    const id = saved.json().id as string, download = url + 'profiles/' + id + '/login';
+    const old = capture(1700000100);
+    old.cache.replaced.userGacha = [{ gachaId: '5004541', num: '2' }, { gachaId: '9000', num: '14' }];
+    expect((await save(old)).json()).toEqual({ id, updated: false, addedPools: 1 });
+    expect((await save(capture())).json()).toEqual({ id, updated: false, addedPools: 0 });
+    const owner = (await deployment.repositories.users.findByUsername('test_a'))!.id;
+    const repo = fgoRepository(deployment.connection);
+    expect(await repo.pools(owner, id)).toMatchObject([{ gacha_id: '5004541', num: 521, recorded: 0 }, { gacha_id: '9000', num: 14 }]);
+    expect(await repo.insertSummons(owner, id, [{ gachaId: '2', historyId: '1', slot: 0, drawnAt: '2023-01-01', itemId: '10', itemType: 'card', source: 'online' }])).toBe(0);
+    expect(JSON.stringify(await repo.snapshot(owner, id))).not.toContain(secret);
+    const summary = (await app.inject({ url: url + 'profiles', headers: a })).json();
+    expect(summary).toMatchObject({ profiles: [{ masterId: master, friendCode: '000123456', poolCount: 2 }], friendPoolIds: ['25'] });
+    expect((await app.inject({ url: url + 'profiles', headers: b })).json().profiles).toEqual([]);
+    expect((await app.inject({ url: download, headers: b })).statusCode).toBe(404);
+    const result = await app.inject({ url: download, headers: a });
+    expect(result.headers['cache-control']).toBe('no-store');
+    expect(result.body).not.toContain(secret);
+    const exported = decodeFgoLogin(result.json());
+    expect(exported.counts.size).toBe(1);
+    expect(exported.cache.replaced.userSvt?.[0]?.skillLv1).toBe('8');
+    expect((await save(result.json(), b)).json().id).not.toBe(id);
+    expect((await save(capture(1700000300, '9'))).json().id).not.toBe(id);
+    expect((await app.inject({ url: url + 'profiles', headers: a })).json().profiles).toHaveLength(2);
+  } finally { await app.close(); deployment.credentialKey.fill(0); await dir.cleanup(); }
+});

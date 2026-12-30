@@ -21,6 +21,7 @@ import { registerApiMock } from './api-mock.js';
 import { bannerService, registerBanners, type BannerOptions } from './banners.js';
 import type { TopupOptions } from './community/topup.js';
 import { featureService, registerFeatures } from './features.js';
+import { registerFgoLogin } from './fgo-login.js';
 import { fgoResourceService, registerFgoResources, type FgoResourceOptions } from './fgo-resources.js';
 import { dataSourceService, registerDataSources } from './public-data.js';
 
@@ -103,7 +104,9 @@ export async function buildApp(options: AppOptions = {}) {
       await registerAuth(site, auth);
       registerMetadata(site, metadata);
       registerBanners(site, banners);
-      registerFgoResources(site, await fgoResourceService(options.auth.connection, options.fgoResources));
+      const fgo = await fgoResourceService(options.auth.connection, options.fgoResources);
+      registerFgoResources(site, fgo);
+      registerFgoLogin(site, auth, fgo);
       registerFeatures(site, features);
       registerDataSources(site, dataSources);
       registerUigf(site, auth);

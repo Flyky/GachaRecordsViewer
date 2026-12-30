@@ -6,7 +6,7 @@ import BrandMark from '../components/BrandMark.vue';
 import { dismissInitialReminder, errorMessage, logout, refreshUser, showInitialReminder, userSession, userExitQuery } from '../auth.js';
 import GameIcon from '../components/GameIcon.vue';
 import { games, pages, rememberGame, savedGame, switchDestination, type Game } from '../games.js';
-import { fgo, profiles, profilesLoading, profilesError, selectedProfileId, selectProfile, refreshProfiles } from '../profiles.js';
+import { fgo, fgoLoading, fgoError, refreshFgoProfiles, profiles, profilesLoading, profilesError, selectedProfileId, selectProfile, refreshProfiles } from '../profiles.js';
 const router = useRouter(), route = useRoute(), error = ref(''), busy = ref(false);
 const owner = computed(() => userSession.value?.user.id);
 const path = computed(() => route.matched.at(-1)?.path);
@@ -21,14 +21,18 @@ watch([owner, path], ([id, target], [previousId]) => {
   rememberGame(id, game.value);
 }, { immediate: true });
 watch([owner, game], ([id, active]) => {
-  if (id && active === 'genshin') void refreshProfiles();
+  if (id) void loadProfiles(active);
 }, { immediate: true });
 const page = computed(() => pages[game.value].find(item => item.path === path.value));
 const gameName = computed(() => games.find(item => item.id === game.value)?.name);
-const loading = computed(() => game.value === 'genshin' && profilesLoading.value);
+function loadProfiles(active: Game) {
+  return active === 'genshin' ? refreshProfiles() : refreshFgoProfiles();
+}
+const loading = computed(() => game.value === 'genshin' ? profilesLoading.value : fgoLoading.value);
+const profileError = computed(() => game.value === 'genshin' ? profilesError.value : fgoError.value);
 const profileOptions = computed(() => game.value === 'genshin'
   ? profiles.value.map(profile => ({ label: `原神 · ${profile.uid}`, value: profile.id }))
-  : fgo.profiles.value.map(profile => ({ label: profile.name, value: profile.id })));
+  : fgo.profiles.value.map(profile => ({ label: profile.name + ' · ' + (profile.friendCode || profile.masterId), value: profile.id })));
 function changeProfile(id: string) {
   if (game.value === 'genshin') selectProfile(id);
   else fgo.selectProfile(id);
@@ -39,7 +43,7 @@ async function signOut() {
   try { await logout('user'); await router.replace('/login'); } catch (cause) { error.value = errorMessage(cause); }
   finally { busy.value = false; }
 }
-async function refreshOnFocus() { try { await refreshUser(); if (game.value === 'genshin') await refreshProfiles(); } catch { /* Keep the current view during a temporary network failure. */ } }
+async function refreshOnFocus() { try { await refreshUser(); await loadProfiles(game.value); } catch { /* Keep the current view during a temporary network failure. */ } }
 onMounted(() => globalThis.addEventListener('focus', refreshOnFocus));
 onUnmounted(() => globalThis.removeEventListener('focus', refreshOnFocus));
 </script>
@@ -77,7 +81,7 @@ onUnmounted(() => globalThis.removeEventListener('focus', refreshOnFocus));
             :options="profileOptions"
             :loading="loading"
             :disabled="loading || !profileOptions.length"
-            :placeholder="game === 'fgo' ? '暂无御主档案' : loading ? '正在加载档案…' : profilesError ? '档案加载失败' : '暂无游戏档案'"
+            :placeholder="loading ? '正在加载档案…' : profileError ? '档案加载失败' : game === 'fgo' ? '暂无御主档案' : '暂无游戏档案'"
             :aria-label="game === 'genshin' ? '当前游戏档案' : '当前御主档案'"
             @update:value="changeProfile"
           />
@@ -129,16 +133,16 @@ onUnmounted(() => globalThis.removeEventListener('focus', refreshOnFocus));
       </header>
       <main class="workspace-main">
         <div
-          v-if="game === 'genshin' && profilesError"
+          v-if="profileError"
           class="feedback error profile-load-error"
           role="alert"
         >
-          <span>{{ profilesError }}</span>
+          <span>{{ profileError }}</span>
           <NButton
             size="small"
-            :loading="profilesLoading"
-            :disabled="profilesLoading"
-            @click="refreshProfiles"
+            :loading="loading"
+            :disabled="loading"
+            @click="loadProfiles(game)"
           >
             重试
           </NButton>

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
-import { fgoInteger, prepareLogin, type FgoLoginInput } from './fgo-snapshot.js';
+import { fgoInteger, isFgoFriendPool, prepareLogin, type FgoProfileSummary, type FgoLoginInput } from '@gacha/contracts';
 import { PersistenceError, type DatabaseConnection } from './types.js';
 
 export interface FgoProfileRow {
@@ -27,10 +27,19 @@ function* batches(rows: SQL[]) {
   for (let i = 0; i < rows.length; i += 100) yield sql.join(rows.slice(i, i + 100), sql`, `);
 }
 
-export function fgoRepository(connection: DatabaseConnection) {
+export function fgoRepository(connection: DatabaseConnection, friendPool?: (id: string) => boolean) {
   const { query } = connection.executor;
   return {
     list: (owner: string) => query<FgoProfileRow>(sql`SELECT * FROM fgo_profiles WHERE owner_id=${owner} ORDER BY created_at,id`),
+    async summaries(owner: string): Promise<FgoProfileSummary[]> {
+      const rows = await query<FgoProfileRow & { captured_at: string | null; source: FgoLoginInput['source'] | null; pools: string | number }>(
+        sql`SELECT p.*,s.captured_at,s.source,
+          (SELECT count(*) FROM fgo_gacha_counts c WHERE c.owner_id=p.owner_id AND c.profile_id=p.id) AS pools
+          FROM fgo_profiles p LEFT JOIN fgo_login_snapshots s ON s.owner_id=p.owner_id AND s.profile_id=p.id
+          WHERE p.owner_id=${owner} ORDER BY p.created_at,p.id`);
+      return rows.map(row => ({ id: row.id, masterId: row.master_id, friendCode: row.friend_code, level: row.level,
+        name: row.name, source: row.source, capturedAt: row.captured_at, poolCount: Number(row.pools), dataVersion: row.data_version }));
+    },
     async get(owner: string, id: string) {
       return (await query<FgoProfileRow>(sql`SELECT * FROM fgo_profiles WHERE owner_id=${owner} AND id=${id}`))[0];
     },
@@ -42,7 +51,7 @@ export function fgoRepository(connection: DatabaseConnection) {
       return { capturedAt: row.captured_at, source: row.source, cache };
     },
     async saveLogin(owner: string, input: FgoLoginInput) {
-      const data = prepareLogin(input);
+      const data = prepareLogin(input, friendPool);
       return connection.transaction(async tx => {
         await tx.execute(sql`INSERT INTO fgo_profiles (id,owner_id,master_id,name,created_at)
           VALUES (${randomUUID()},${owner},${data.masterId},${data.name},${new Date().toISOString()})
@@ -52,20 +61,28 @@ export function fgoRepository(connection: DatabaseConnection) {
         // Compare capture times in the database so concurrent or late uploads
         // cannot roll back the current master, counters or snapshot.
         const saved = await tx.query(sql`INSERT INTO fgo_login_snapshots (owner_id,profile_id,captured_at,source,payload_json)
-          VALUES (${owner},${id},${data.capturedAt},${input.source},${data.payload})
+          VALUES (${owner},${id},${data.capturedAt},${input.source},${JSON.stringify({ cache: data.cache })})
           ON CONFLICT (profile_id) DO UPDATE SET captured_at=excluded.captured_at,source=excluded.source,payload_json=excluded.payload_json
           WHERE fgo_login_snapshots.captured_at < excluded.captured_at RETURNING profile_id`);
-        if (!saved.length) return { id, updated: false };
-        await tx.execute(sql`UPDATE fgo_profiles SET name=${data.name},level=${data.level},friend_code=${data.friendCode},
-          data_version=data_version+1 WHERE owner_id=${owner} AND id=${id}`);
-        const counters = Array.from(data.counts, ([gacha, count]) =>
+        // Older files can fill absent pools without replacing a newer master or counter.
+        const existing = new Set((await tx.query<{ gacha_id: string }>(
+          sql`SELECT gacha_id FROM fgo_gacha_counts WHERE owner_id=${owner} AND profile_id=${id}`)).map(row => row.gacha_id));
+        const updated = saved.length > 0;
+        const addedPools = [...data.counts.keys()].filter(key => !existing.has(key)).length;
+        if (updated) {
+          await tx.execute(sql`UPDATE fgo_profiles SET name=${data.name},level=${data.level},friend_code=${data.friendCode},
+            data_version=data_version+1 WHERE owner_id=${owner} AND id=${id}`);
+        } else if (addedPools) {
+          await tx.execute(sql`UPDATE fgo_profiles SET data_version=data_version+1 WHERE owner_id=${owner} AND id=${id}`);
+        } else return { id, updated, addedPools };
+        const counters = [...data.counts].filter(([key]) => updated || !existing.has(key)).map(([gacha, count]) =>
           sql`(${owner},${id},${gacha},${count.num},${count.tenNum},${data.capturedAt})`);
         for (const values of batches(counters)) {
           await tx.execute(sql`INSERT INTO fgo_gacha_counts (owner_id,profile_id,gacha_id,num,ten_num,observed_at)
             VALUES ${values} ON CONFLICT (profile_id,gacha_id) DO UPDATE
             SET num=excluded.num,ten_num=excluded.ten_num,observed_at=excluded.observed_at`);
         }
-        return { id, updated: true };
+        return { id, updated, addedPools };
       });
     },
     async insertSummons(owner: string, id: string, records: FgoSummonInput[]) {
@@ -73,7 +90,7 @@ export function fgoRepository(connection: DatabaseConnection) {
         if (!(await tx.query(sql`SELECT id FROM fgo_profiles WHERE owner_id=${owner} AND id=${id}`)).length) {
           throw new PersistenceError('OWNER_MISMATCH');
         }
-        const rows = records.map(record => {
+        const rows = records.filter(row => !isFgoFriendPool(row.gachaId) && !friendPool?.(row.gachaId)).map(record => {
           const { gachaId, historyId, itemId, itemType, source } = record;
           if (![gachaId, historyId, itemId, itemType].every(value => typeof value === 'string' && value.trim())) {
             throw new Error('FGO_INVALID_SUMMON');

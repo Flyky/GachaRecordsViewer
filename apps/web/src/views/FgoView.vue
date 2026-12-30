@@ -1,14 +1,15 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router';
+import { fgo, fgoLoading } from '../profiles.js';
 import GameIcon from '../components/GameIcon.vue';
 import type { GamePage } from '../games.js';
 
 defineProps<{ page: GamePage }>();
+const profile = fgo.currentProfile;
 const details: Record<string, string> = {
-  overview: '后续可通过导入登录 JSON 或绑定国服账号建立御主档案。',
   records: '后续可按卡池查询召唤履历。登录 JSON 中的卡池次数会与逐抽记录分开显示。',
   analysis: '后续可按从者、概念礼装和召唤日期查看统计。',
   servants: '后续可查看御主持有的从者与养成进度。',
-  data: '后续将支持导入登录 JSON、导出分析用快照和手动刷新召唤履历。',
   accounts: '后续将支持 B 站扫码授权。在线刷新可能使游戏掉线，操作前会再次确认。',
 };
 </script>
@@ -22,13 +23,30 @@ const details: Record<string, string> = {
   </section>
   <section class="empty-archive fgo-preview">
     <GameIcon game="fgo" />
-    <h2>{{ page.section === 'overview' ? '暂无御主档案' : page.title + '暂未开放' }}</h2>
-    <p class="muted">
-      {{ details[page.section] }}
-    </p>
-    <p class="form-help">
-      当前仅开放页面预览，切换游戏不会登录 FGO。
-    </p>
+    <template v-if="page.section === 'overview'">
+      <h2>{{ profile?.name ?? (fgoLoading ? '正在读取档案…' : '暂无御主档案') }}</h2>
+      <p class="muted">
+        {{ profile ? '已保存 ' + profile.poolCount + ' 个卡池的计数。' : '导入国服登录 JSON，建立你的御主档案。' }}
+      </p>
+      <RouterLink
+        class="outline-link"
+        to="/fgo/data"
+      >
+        {{ profile ? '管理登录数据' : '导入登录 JSON' }}
+      </RouterLink>
+    </template>
+    <template v-else>
+      <h2>{{ page.title }}暂未开放</h2>
+      <p class="muted">
+        {{ details[page.section] }}
+      </p>
+      <RouterLink
+        class="outline-link"
+        to="/fgo/data"
+      >
+        前往数据管理
+      </RouterLink>
+    </template>
   </section>
 </template>
 

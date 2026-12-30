@@ -18,4 +18,4 @@ export { communityHistoryRepository, COMMUNITY_HISTORY_LIMIT } from './community
 export { adminUsersRepository } from './admin-users.js';
 export { fgoRepository } from './fgo.js';
 export type { FgoProfileRow, FgoSummonInput } from './fgo.js';
-export type { FgoLoginInput } from './fgo-snapshot.js';
+export type { FgoLoginInput } from '@gacha/contracts';

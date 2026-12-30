@@ -19,7 +19,8 @@ export const router = createRouter({
       { path: 'miyoushe', component: () => import('./views/MiyousheFunctionsView.vue') },
       { path: 'help/miyoushe', component: () => import('./views/MiyousheHelpView.vue') },
       ...legacyPaths.map(path => ({ path, redirect: '/genshin' + path })),
-      ...pages.fgo.filter(page => page.path !== '/settings').map(page => ({
+      { path: 'fgo/data', component: () => import('./views/FgoDataView.vue') },
+      ...pages.fgo.filter(page => !['settings', 'data'].includes(page.section)).map(page => ({
         path: page.path, component: () => import('./views/FgoView.vue'), props: { page },
       })),
     ] },
