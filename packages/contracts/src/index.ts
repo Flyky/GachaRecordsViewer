@@ -226,3 +226,17 @@ export interface TopupOrder {
   amount: number; currency: 'CNY'; method: TopupMethod; status: TopupStatus; createdAt: string; updatedAt: string;
   orderNo: string | null; qrUrl: string | null; expiresAt: number | null; code: string | null;
 }
+
+export const FGO_RESOURCES = {
+  dictionary: [
+    { label: '从者、概念礼装与强化素材', url: 'https://api.atlasacademy.io/export/CN/basic_svt.json' },
+    { label: '指令纹章', url: 'https://api.atlasacademy.io/export/CN/basic_command_code.json' },
+  ],
+  banners: [{ label: '国服历史卡池', url: 'https://api.atlasacademy.io/export/CN/nice_gacha.json' }],
+} as const;
+export type FgoResource = keyof typeof FGO_RESOURCES;
+export interface FgoResourceStatus {
+  count: number; version: string; updatedAt: string | null; source: 'direct' | 'manual' | null;
+  retained: number; updating: boolean; cacheWarning: boolean;
+  servants?: number; equips?: number; commandCodes?: number; featuredPools?: number;
+}

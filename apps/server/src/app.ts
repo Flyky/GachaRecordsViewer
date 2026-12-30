@@ -21,6 +21,7 @@ import { registerApiMock } from './api-mock.js';
 import { bannerService, registerBanners, type BannerOptions } from './banners.js';
 import type { TopupOptions } from './community/topup.js';
 import { featureService, registerFeatures } from './features.js';
+import { fgoResourceService, registerFgoResources, type FgoResourceOptions } from './fgo-resources.js';
 import { dataSourceService, registerDataSources } from './public-data.js';
 
 interface AppOptions {
@@ -33,6 +34,7 @@ interface AppOptions {
   community?: CommunityOptions & { qr?: QrOptions; sync?: SyncOptions; checkin?: CheckinOptions; topup?: TopupOptions };
   metadata?: MetadataOptions;
   banners?: BannerOptions;
+  fgoResources?: FgoResourceOptions;
   wishLink?: WishLinkOptions;
 }
 
@@ -101,6 +103,7 @@ export async function buildApp(options: AppOptions = {}) {
       await registerAuth(site, auth);
       registerMetadata(site, metadata);
       registerBanners(site, banners);
+      registerFgoResources(site, await fgoResourceService(options.auth.connection, options.fgoResources));
       registerFeatures(site, features);
       registerDataSources(site, dataSources);
       registerUigf(site, auth);

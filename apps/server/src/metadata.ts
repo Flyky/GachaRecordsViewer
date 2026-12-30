@@ -4,28 +4,11 @@ import { metadataRepository, type DatabaseConnection } from '@gacha/db';
 import { createMetadataCatalog, genshinMetadata, type ItemMetadata, type MetadataCatalog, type MetadataSnapshot } from '@gacha/gacha-core';
 import type { FastifyInstance } from 'fastify';
 import { ApiError } from './auth/security.js';
-import { requestPublicData } from './public-data.js';
+import { readPublicJson, requestPublicData } from './public-data.js';
 import { readDictionaryArchive, type DictionaryPage } from './dictionary-archive.js';
 
 export interface MetadataOptions { fetch?: typeof globalThis.fetch; now?: () => number; githubProxy?: () => string }
 const sourceUrl = 'https://github.com/theBowja/genshin-db';
-
-async function readJson(response: Response) {
-  if (!response.ok || !response.body) throw new Error('Dictionary source unavailable');
-  const reader = response.body.getReader(), chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (true) {
-      const result = await reader.read();
-      if (result.done) break;
-      size += result.value.byteLength;
-      if (size > 8 * 1024 * 1024) throw new Error('Dictionary response too large');
-      chunks.push(result.value);
-    }
-    return JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
-  } catch (error) { await reader.cancel().catch(() => undefined); throw error; }
-  finally { reader.releaseLock(); }
-}
 
 export async function downloadDictionary(fetcher: typeof globalThis.fetch, signal: AbortSignal, now: number, proxy = '', source: DictionarySource = 'github'): Promise<MetadataSnapshot> {
   if (source === 'api') {
@@ -39,7 +22,7 @@ export async function downloadDictionary(fetcher: typeof globalThis.fetch, signa
 
 async function downloadApiDictionary(fetcher: typeof globalThis.fetch, signal: AbortSignal, now: number): Promise<MetadataSnapshot> {
   const requests = DICTIONARY_RESOURCES.map(async ({ folder, language, url }) => {
-    const rows = await requestPublicData(url, readJson, { fetch: fetcher, signal });
+    const rows = await requestPublicData(url, readPublicJson, { fetch: fetcher, signal });
     if (!Array.isArray(rows) || !rows.length) throw new Error('Invalid dictionary source');
     return { folder, language, rows: rows as Record<string, unknown>[] };
   });

@@ -1,5 +1,9 @@
 # Third-party references
 
+## Atlas Academy FGO CN data
+
+The administrator can retrieve public CN data from the [Atlas Academy API](https://api.atlasacademy.io/docs) using the [CN static exports](https://api.atlasacademy.io/export/CN/). The application stores selected card and summon metadata locally. No upstream data files or artwork are bundled.
+
 ## genshin-db metadata snapshot
 
 `packages/gacha-core/src/catalog/genshin-items.json` is extracted from

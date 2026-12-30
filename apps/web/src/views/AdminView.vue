@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue';
 import { NButton, NInput, NSpin, NTabPane, NTabs } from 'naive-ui';
 import BrandMark from '../components/BrandMark.vue';
+import AdminFgoResource from '../components/AdminFgoResource.vue';
 import AdminResources from '../components/AdminResources.vue';
 import AdminUsers from '../components/AdminUsers.vue';
 import AdminFeatures from '../components/AdminFeatures.vue';
@@ -120,7 +121,26 @@ async function signOut() {
           tab="资源数据"
           display-directive="show:lazy"
         >
-          <AdminResources />
+          <NTabs
+            type="segment"
+            default-value="genshin"
+          >
+            <NTabPane
+              name="genshin"
+              tab="原神"
+              display-directive="show:lazy"
+            >
+              <AdminResources />
+            </NTabPane>
+            <NTabPane
+              name="fgo"
+              tab="FGO 国服"
+              display-directive="show:lazy"
+            >
+              <AdminFgoResource kind="dictionary" />
+              <AdminFgoResource kind="banners" />
+            </NTabPane>
+          </NTabs>
         </NTabPane>
         <NTabPane
           name="users"

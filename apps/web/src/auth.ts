@@ -1,5 +1,5 @@
 import { computed, shallowRef } from 'vue';
-import type { AccountPasswordResponse, AdminSessionResponse, AdminUsersResponse, AdminUserDetail, DictionarySource, UserSessionResponse, DictionaryStatus, BannerStatus, FeatureSettings, DataSourceSettings } from '@gacha/contracts';
+import type { AccountPasswordResponse, AdminSessionResponse, AdminUsersResponse, AdminUserDetail, DictionarySource, FgoResource, FgoResourceStatus, UserSessionResponse, DictionaryStatus, BannerStatus, FeatureSettings, DataSourceSettings } from '@gacha/contracts';
 import { appUrl } from './base.js';
 
 type Role = 'user' | 'admin';
@@ -100,6 +100,9 @@ export const listUsers = () => request<AdminUsersResponse>('/api/admin/users', '
 export const getAdminUser = (id: string) => request<AdminUserDetail>(`/api/admin/users/${encodeURIComponent(id)}`, 'admin');
 export const createUser = (username: string) => request<AccountPasswordResponse>('/api/admin/users', 'admin', { username });
 export const resetPassword = (id: string) => request<AccountPasswordResponse>(`/api/admin/users/${encodeURIComponent(id)}/reset-password`, 'admin', {});
+export const getFgoResource = (kind: FgoResource) => request<FgoResourceStatus>(`/api/admin/fgo/${kind}`, 'admin');
+export const refreshFgoResource = (kind: FgoResource) => request<FgoResourceStatus>(`/api/admin/fgo/${kind}/refresh`, 'admin', {}, 60000);
+export const importFgoResource = (kind: FgoResource, sources: string[]) => request<FgoResourceStatus>(`/api/admin/fgo/${kind}/import`, 'admin', { sources }, 60000);
 export const getDictionary = () => request<DictionaryStatus>('/api/admin/dictionary', 'admin');
 export const refreshDictionary = (source: DictionarySource, useProxy = false) => request<DictionaryStatus>('/api/admin/dictionary/refresh', 'admin', { source, useProxy }, 60000);
 export const importDictionary = (sources: string[]) => request<DictionaryStatus>('/api/admin/dictionary/import', 'admin', { sources }, 60000);
@@ -119,6 +122,9 @@ export function errorMessage(error: unknown) {
     USERNAME_TAKEN: '这个账号已存在，请换一个名称。', INVALID_USERNAME: '账号需为 3–32 位字母、数字、点、短横线或下划线，以字母或数字开头；不能使用 admin。',
     INVALID_REQUEST: '请检查填写内容是否符合要求。', USER_NOT_FOUND: '该账号已不存在，请刷新列表。',
     ORIGIN_REJECTED: '当前访问地址与服务配置不一致，请使用正确的站点地址。', CSRF_REJECTED: '登录状态已变化，请刷新页面后重试。',
+    FGO_RESOURCE_BUSY: '这份 FGO 数据正在更新，请稍后重试。',
+    FGO_RESOURCE_FAILED: '无法从 Atlas Academy 获取有效数据，已保留原数据。可展开下方的手动导入。',
+    FGO_RESOURCE_INVALID: '导入失败，已保留原数据。请按顺序提供完整的国服 JSON 文件，并检查文件格式和重复 ID。',
     DICTIONARY_BUSY: '字典正在刷新，请稍后重试。', DICTIONARY_UNAVAILABLE: '服务正在停止，请稍后重试。',
     DICTIONARY_REFRESH_FAILED: '字典刷新失败，已保留原字典。请检查网络或切换数据来源。若新字典缺少已有物品，也会拒绝更新。',
     BANNER_BUSY: '历史卡池正在刷新，请稍后重试。', BANNER_UNAVAILABLE: '服务正在停止，请稍后重试。',

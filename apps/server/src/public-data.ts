@@ -66,3 +66,20 @@ export async function requestPublicData<T>(url: string, read: (response: Respons
   try { return await attempt(url, AbortSignal.any([options.signal, direct.signal, AbortSignal.timeout(options.directTimeoutMs ?? 8000)])); }
   finally { direct.abort(); }
 }
+
+export async function readPublicJson(response: Response) {
+  if (!response.ok || !response.body) throw new Error('Public data source unavailable');
+  const reader = response.body.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const result = await reader.read();
+      if (result.done) break;
+      size += result.value.byteLength;
+      if (size > 8 * 1024 * 1024) throw new Error('Public data response too large');
+      chunks.push(result.value);
+    }
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))) as unknown;
+  } catch (error) { await reader.cancel().catch(() => undefined); throw error; }
+  finally { reader.releaseLock(); }
+}
