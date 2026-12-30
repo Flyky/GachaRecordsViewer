@@ -8,7 +8,9 @@
 
 ## Debian 部署入口
 
-[R30 管理设置](docs/r30-admin.md) 增加字典来源切换、账号详情和活动时间。升级前请备份数据库及配置，重新构建并启动后会自动执行数据库迁移 0004。
+[R32 FGO 档案](docs/r32-fgo-archives.md) 新增数据库迁移 0005，升级前请备份数据库及配置，重新构建并启动后会自动执行迁移。
+
+[R30 管理设置](docs/r30-admin.md) 增加字典来源切换、账号详情和活动时间。对应数据库迁移 0004。
 
 - [Debian：Docker 与原生 Node.js 完整步骤](docs/debian-deployment.md)
 - [容器备份、恢复与升级](docs/operations.md)

@@ -36,6 +36,13 @@
       "when": 1797260594497,
       "tag": "0004_user_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798641245038,
+      "tag": "0005_fgo_archives",
+      "breakpoints": true
     }
   ]
 }

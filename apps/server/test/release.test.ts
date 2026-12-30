@@ -62,6 +62,10 @@ for (const driver of ['sqlite', 'postgres'] as const) {
         await legacy.executor.execute(sql`ALTER TABLE users DROP COLUMN last_login_at`);
         await legacy.executor.execute(sql`ALTER TABLE users DROP COLUMN last_refresh_at`);
         await legacy.executor.execute(sql`ALTER TABLE users DROP COLUMN last_checkin_at`);
+        await legacy.executor.execute(sql`DROP TABLE fgo_summons`);
+        await legacy.executor.execute(sql`DROP TABLE fgo_gacha_counts`);
+        await legacy.executor.execute(sql`DROP TABLE fgo_login_snapshots`);
+        await legacy.executor.execute(sql`DROP TABLE fgo_profiles`);
         await legacy.executor.execute(sql`DROP TABLE payment_orders`);
         await legacy.executor.execute(sql`DROP TABLE shared_snapshots`);
         const journal = driver === 'sqlite' ? sql`__drizzle_migrations` : sql`drizzle.__drizzle_migrations`;

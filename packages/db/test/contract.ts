@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { fgoRepository } from '../src/fgo.js';
 import { bindInstallation, repositories } from '../src/repositories.js';
 import type { DatabaseConnection } from '../src/types.js';
 
@@ -120,6 +121,79 @@ export function repositoryContract(name: string, create: () => Promise<{ connect
       await connection.executor.execute(sql`INSERT INTO credentials (id,owner_id,community_account_id,type,encrypted_value) VALUES (${randomUUID()},${a.id},${communityId},'stoken','fixture-ciphertext')`);
       await expect(bindInstallation(connection, { ...input, keyFingerprint: 'wrong' })).rejects.toMatchObject({ code: 'KEY_MISMATCH' });
       await expect(bindInstallation(connection, { ...input, installationId: randomUUID() })).rejects.toMatchObject({ code: 'INSTALLATION_MISMATCH' });
+    });
+    const login = (master = '9007199254740993007', day = '02') => ({
+      source: 'file' as const, capturedAt: `2026-12-${day}T08:00:00+08:00`,
+      cache: { replaced: {
+        userGame: [{ userId: master, name: 'Master ' + day, friendCode: '001234567', lv: '123', usk: 'test-secret', deviceinfo: 'test-private' }],
+        userSvt: [{ userId: master, svtId: '888', lv: '80', unknown: 'test-private' }],
+        userGacha: [{ userId: master, gachaId: '42', num: '521', tenNum: '1' }],
+        other: [{ authKey: 'test-secret' }],
+      } },
+    });
+    const summon = { gachaId: '42', historyId: '99999999999999999999', slot: 0, drawnAt: '2026-12-01T01:00:00Z',
+      itemId: '777', itemType: 'unknown', source: 'online' as const };
+
+    it('isolates FGO masters, login caches, pool counters and summons by owner', async () => {
+      const { repo, a, b } = await pair(), fgo = fgoRepository(connection);
+      const { id } = await fgo.saveLogin(a.id, login());
+      const other = await fgo.saveLogin(b.id, login());
+      const second = await fgo.saveLogin(a.id, login('8'));
+      expect(other.id).not.toBe(id);
+      expect(await repo.profiles.list(a.id)).toEqual([]);
+      expect(await fgo.list(a.id)).toHaveLength(2);
+      expect(await fgo.get(a.id, id)).toMatchObject({ master_id: '9007199254740993007', friend_code: '001234567', level: 123 });
+      expect(await fgo.get(b.id, id)).toBeUndefined();
+      expect(await fgo.snapshot(b.id, id)).toBeUndefined();
+      expect(await fgo.pools(b.id, id)).toEqual([]);
+      await expect(fgo.insertSummons(b.id, id, [summon])).rejects.toMatchObject({ code: 'OWNER_MISMATCH' });
+      await expect(connection.executor.execute(sql`INSERT INTO fgo_gacha_counts (owner_id,profile_id,gacha_id,num,ten_num,observed_at)
+        VALUES (${b.id},${id},'666',5,0,'fixture')`)).rejects.toThrow();
+      await fgo.insertSummons(a.id, id, [summon]);
+      expect((await fgo.pools(a.id, second.id))[0]?.recorded).toBe(0);
+      await connection.executor.execute(sql`DELETE FROM users WHERE id=${a.id}`);
+      for (const table of ['fgo_profiles', 'fgo_login_snapshots', 'fgo_gacha_counts', 'fgo_summons']) {
+        expect(await connection.executor.query(sql`SELECT owner_id FROM ${sql.identifier(table)} WHERE owner_id=${a.id}`)).toEqual([]);
+      }
+      expect(await fgo.snapshot(b.id, other.id)).toBeDefined();
+    });
+
+    it('projects cache data, preserves types and only replaces a snapshot with a newer valid one', async () => {
+      const { a } = await pair(), fgo = fgoRepository(connection);
+      const { id } = await fgo.saveLogin(a.id, login());
+      const snapshot = await fgo.snapshot(a.id, id);
+      expect(snapshot?.cache.replaced.userSvt).toEqual([{ userId: '9007199254740993007', svtId: '888', lv: '80' }]);
+      expect(JSON.stringify(snapshot)).not.toMatch(/test-secret|test-private|authKey|deviceinfo|usk/);
+      expect(await fgo.saveLogin(a.id, login())).toEqual({ id, updated: false });
+      expect(await fgo.saveLogin(a.id, login(undefined, '01'))).toEqual({ id, updated: false });
+      const invalid = login(undefined, '03');
+      invalid.cache.replaced.userGacha[0]!.num = '-1';
+      await expect(fgo.saveLogin(a.id, invalid)).rejects.toThrow('FGO_INVALID_NUMBER');
+      invalid.cache.replaced.userGacha[0]!.userId = '8';
+      await expect(fgo.saveLogin(a.id, invalid)).rejects.toThrow('FGO_MASTER_MISMATCH');
+      expect(await fgo.snapshot(a.id, id)).toEqual(snapshot);
+      expect(await fgo.get(a.id, id)).toMatchObject({ name: 'Master 02', data_version: 1 });
+      const next = login(undefined, '04');
+      next.cache.replaced.userGacha = [];
+      await fgo.saveLogin(a.id, { ...next, cache: { ...next.cache, updated: { userGacha: [{ gachaId: '43', num: 15 }] } } });
+      expect(await fgo.get(a.id, id)).toMatchObject({ name: 'Master 04', data_version: 2 });
+      expect(await fgo.pools(a.id, id)).toMatchObject([{ gacha_id: '42', num: 521 }, { gacha_id: '43', num: 15 }]);
+    });
+
+    it('keeps reported totals independent from partial history, including repeated cards in the same summon', async () => {
+      const { a } = await pair(), fgo = fgoRepository(connection);
+      const { id } = await fgo.saveLogin(a.id, login());
+      expect(await fgo.pools(a.id, id)).toMatchObject([{ num: 521, ten_num: 1, recorded: 0 }]);
+      const records = Array.from({ length: 510 }, (_, i) => ({ ...summon, historyId: 'batch-' + Math.floor(i / 10), slot: i % 10 }));
+      expect(await fgo.insertSummons(a.id, id, records)).toBe(510);
+      expect(await fgo.insertSummons(a.id, id, records.slice(-20))).toBe(0);
+      expect((await fgo.get(a.id, id))?.data_version).toBe(2);
+      await fgo.insertSummons(a.id, id, [{ ...summon, gachaId: '99' }]);
+      expect(await fgo.pools(a.id, id)).toMatchObject([{ num: 521, recorded: 510 }, { num: null, recorded: 1 }]);
+      const next = login(undefined, '05');
+      next.cache.replaced.userGacha[0]!.num = '522';
+      await fgo.saveLogin(a.id, next);
+      expect(await fgo.pools(a.id, id)).toMatchObject([{ num: 522, recorded: 510 }, { num: null, recorded: 1 }]);
     });
     it('retains rows across closing and reopening the real driver', async () => {
       const { a } = await pair(); await connection.close(); connection = await fixture.reopen(); await connection.migrate();

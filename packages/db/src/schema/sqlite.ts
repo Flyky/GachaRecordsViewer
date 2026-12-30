@@ -89,3 +89,37 @@ export const paymentOrders = sqliteTable('payment_orders', {
   status: text('status').notNull(), publicJson: text('public_json').notNull(), encryptedValue: text('encrypted_value'),
   createdAt: text('created_at').notNull(), updatedAt: text('updated_at').notNull(),
 }, (t) => [index('payment_orders_owner_created_idx').on(t.ownerId, t.createdAt)]);
+
+export const fgoProfiles = sqliteTable('fgo_profiles', {
+  id: text('id').primaryKey(), ownerId: text('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  masterId: text('master_id').notNull(), friendCode: text('friend_code'), name: text('name').notNull(),
+  level: integer('level'), createdAt: text('created_at').notNull(), dataVersion: integer('data_version').notNull().default(0),
+}, (t) => [unique('fgo_profiles_owner_id_unique').on(t.ownerId, t.id),
+  unique('fgo_profiles_master_unique').on(t.ownerId, t.masterId),
+  check('fgo_master_valid', sql`length(trim(${t.masterId})) > 0`),
+  check('fgo_level_valid', sql`${t.level} IS NULL OR ${t.level} >= 0`)]);
+
+export const fgoLoginSnapshots = sqliteTable('fgo_login_snapshots', {
+  ownerId: text('owner_id').notNull(), profileId: text('profile_id').primaryKey(),
+  capturedAt: text('captured_at').notNull(), source: text('source').notNull(),
+  payloadJson: text('payload_json').notNull(),
+}, (t) => [foreignKey({ columns: [t.ownerId, t.profileId], foreignColumns: [fgoProfiles.ownerId, fgoProfiles.id] }).onDelete('cascade'),
+  check('fgo_login_source_valid', sql`${t.source} IN ('file', 'online')`)]);
+
+export const fgoGachaCounts = sqliteTable('fgo_gacha_counts', {
+  ownerId: text('owner_id').notNull(), profileId: text('profile_id').notNull(), gachaId: text('gacha_id').notNull(),
+  num: integer('num').notNull(), tenNum: integer('ten_num').notNull(), observedAt: text('observed_at').notNull(),
+}, (t) => [primaryKey({ columns: [t.profileId, t.gachaId] }),
+  foreignKey({ columns: [t.ownerId, t.profileId], foreignColumns: [fgoProfiles.ownerId, fgoProfiles.id] }).onDelete('cascade'),
+  check('fgo_counts_valid', sql`${t.num} >= 0 AND ${t.tenNum} >= 0`)]);
+
+export const fgoSummons = sqliteTable('fgo_summons', {
+  ownerId: text('owner_id').notNull(), profileId: text('profile_id').notNull(), gachaId: text('gacha_id').notNull(),
+  historyId: text('history_id').notNull(), slot: integer('slot').notNull(), drawnAt: text('drawn_at').notNull(),
+  itemId: text('item_id').notNull(), itemType: text('item_type').notNull(), source: text('source').notNull(),
+}, (t) => [primaryKey({ columns: [t.profileId, t.gachaId, t.historyId, t.slot] }),
+  foreignKey({ columns: [t.ownerId, t.profileId], foreignColumns: [fgoProfiles.ownerId, fgoProfiles.id] }).onDelete('cascade'),
+  index('fgo_summons_time_idx').on(t.ownerId, t.profileId, t.drawnAt),
+  index('fgo_summons_gacha_time_idx').on(t.ownerId, t.profileId, t.gachaId, t.drawnAt),
+  check('fgo_slot_valid', sql`${t.slot} >= 0`),
+  check('fgo_summon_source_valid', sql`${t.source} IN ('file', 'online')`)]);
