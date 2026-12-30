@@ -61,7 +61,7 @@ import { RouterLink } from 'vue-router';
     </section>
     <section class="surface account-form">
       <h2>7. 祈愿链接导入</h2><p>
-        在<RouterLink to="/data">
+        在<RouterLink to="/genshin/data">
           数据管理
         </RouterLink>展开“如何获取祈愿链接”，可下载本地提取脚本。原神游戏中打开历史记录后，在游戏电脑运行脚本，将完整链接粘贴导入。链接会过期，不需要长期保存 SToken；签到仍使用单独添加的米游社账号授权。
       </p>

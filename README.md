@@ -1,6 +1,8 @@
 # GachaRecordsViewer
 
-原神抽卡记录管理与分析 Web App，[GenshinGachaRecords](https://github.com/Flyky/GenshinGachaRecords) 的重写版本。
+抽卡记录管理与分析 Web App，[GenshinGachaRecords](https://github.com/Flyky/GenshinGachaRecords) 的重写版本。
+
+[R31 游戏切换](docs/r31-games.md) 已接入原神与 FGO 国服导航。原神功能可用，FGO 暂提供页面预览。
 
 第一版功能与部署资料已整理。Debian 下的 Docker Compose 和原生 Node.js／systemd 操作见 [Debian 部署指南](docs/debian-deployment.md)；按最新安排，目标环境验证由用户稍后自行进行。
 

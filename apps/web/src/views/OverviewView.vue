@@ -52,7 +52,7 @@ import { currentProfile, profilesLoading, profilesError, regionLabel, timezoneLa
     </p>
     <RouterLink
       class="outline-link"
-      to="/data"
+      to="/genshin/data"
     >
       导入或导出记录 <span aria-hidden="true">↗</span>
     </RouterLink>
@@ -75,7 +75,7 @@ import { currentProfile, profilesLoading, profilesError, regionLabel, timezoneLa
     </p>
     <RouterLink
       class="outline-link"
-      to="/data"
+      to="/genshin/data"
     >
       导入第一份记录 <span aria-hidden="true">↗</span>
     </RouterLink>

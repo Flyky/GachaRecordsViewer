@@ -1,18 +1,45 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { NButton, NSelect } from 'naive-ui';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import BrandMark from '../components/BrandMark.vue';
 import { dismissInitialReminder, errorMessage, logout, refreshUser, showInitialReminder, userSession, userExitQuery } from '../auth.js';
-import { profiles, profilesLoading, profilesError, selectedProfileId, selectProfile, refreshProfiles } from '../profiles.js';
+import GameIcon from '../components/GameIcon.vue';
+import { games, pages, rememberGame, savedGame, switchDestination, type Game } from '../games.js';
+import { fgo, profiles, profilesLoading, profilesError, selectedProfileId, selectProfile, refreshProfiles } from '../profiles.js';
 const router = useRouter(), route = useRoute(), error = ref(''), busy = ref(false);
+const owner = computed(() => userSession.value?.user.id);
+const path = computed(() => route.matched.at(-1)?.path);
+const game = ref<Game>('genshin');
+watch([owner, path], ([id, target], [previousId]) => {
+  if (!id) return;
+  if (target === '/settings') {
+    if (previousId !== id) game.value = savedGame(id);
+    return;
+  }
+  game.value = target === '/fgo' || target?.startsWith('/fgo/') ? 'fgo' : 'genshin';
+  rememberGame(id, game.value);
+}, { immediate: true });
+watch([owner, game], ([id, active]) => {
+  if (id && active === 'genshin') void refreshProfiles();
+}, { immediate: true });
+const page = computed(() => pages[game.value].find(item => item.path === path.value));
+const gameName = computed(() => games.find(item => item.id === game.value)?.name);
+const loading = computed(() => game.value === 'genshin' && profilesLoading.value);
+const profileOptions = computed(() => game.value === 'genshin'
+  ? profiles.value.map(profile => ({ label: `原神 · ${profile.uid}`, value: profile.id }))
+  : fgo.profiles.value.map(profile => ({ label: profile.name, value: profile.id })));
+function changeProfile(id: string) {
+  if (game.value === 'genshin') selectProfile(id);
+  else fgo.selectProfile(id);
+}
 watch(userSession, (session) => { if (!session) void router.replace({ path: '/login', query: userExitQuery() }); });
 async function signOut() {
   busy.value = true; error.value = '';
   try { await logout('user'); await router.replace('/login'); } catch (cause) { error.value = errorMessage(cause); }
   finally { busy.value = false; }
 }
-async function refreshOnFocus() { try { await refreshUser(); await refreshProfiles(); } catch { /* Keep the current view during a temporary network failure. */ } }
+async function refreshOnFocus() { try { await refreshUser(); if (game.value === 'genshin') await refreshProfiles(); } catch { /* Keep the current view during a temporary network failure. */ } }
 onMounted(() => globalThis.addEventListener('focus', refreshOnFocus));
 onUnmounted(() => globalThis.removeEventListener('focus', refreshOnFocus));
 </script>
@@ -24,78 +51,67 @@ onUnmounted(() => globalThis.removeEventListener('focus', refreshOnFocus));
   >
     <aside class="sidebar">
       <BrandMark />
-      <div class="profile-picker">
-        <label for="profile-select">当前游戏档案</label><NSelect
-          id="profile-select"
-          :value="selectedProfileId"
-          :options="profiles.map((profile) => ({ label: `原神 · ${profile.uid}`, value: profile.id }))"
-          :loading="profilesLoading"
-          :disabled="profilesLoading || !profiles.length"
-          :placeholder="profilesLoading ? '正在加载档案…' : profilesError ? '档案加载失败' : '暂无游戏档案'"
-          aria-label="当前游戏档案"
-          @update:value="selectProfile"
-        />
+      <div class="game-controls">
+        <div
+          class="game-switch"
+          role="group"
+          aria-label="切换游戏"
+        >
+          <button
+            v-for="item in games"
+            :key="item.id"
+            type="button"
+            :aria-pressed="game === item.id"
+            :title="item.id === 'fgo' ? 'Fate/Grand Order 国服' : '原神'"
+            @click="game !== item.id && router.push(switchDestination(item.id, page?.section))"
+          >
+            <GameIcon :game="item.id" />
+            {{ item.name }}
+          </button>
+        </div>
+        <div class="profile-picker">
+          <label for="profile-select">{{ game === 'genshin' ? '当前游戏档案' : '当前御主档案' }}</label>
+          <NSelect
+            id="profile-select"
+            :value="game === 'genshin' ? selectedProfileId : fgo.selectedProfileId.value"
+            :options="profileOptions"
+            :loading="loading"
+            :disabled="loading || !profileOptions.length"
+            :placeholder="game === 'fgo' ? '暂无御主档案' : loading ? '正在加载档案…' : profilesError ? '档案加载失败' : '暂无游戏档案'"
+            :aria-label="game === 'genshin' ? '当前游戏档案' : '当前御主档案'"
+            @update:value="changeProfile"
+          />
+        </div>
       </div>
       <nav
         aria-label="主导航"
         class="main-nav"
       >
-        <RouterLink
-          to="/"
-          :class="{ active: route.path === '/' }"
+        <template
+          v-for="item in pages[game]"
+          :key="item.path"
         >
-          <span aria-hidden="true">◈</span>档案概览
-        </RouterLink>
-        <div class="nav-label">
-          祈愿记录
-        </div>
-        <RouterLink
-          to="/records"
-          active-class="active"
-        >
-          <span aria-hidden="true">☷</span>查询记录
-        </RouterLink>
-        <RouterLink
-          to="/analysis"
-          active-class="active"
-        >
-          <span aria-hidden="true">▥</span>统计分析
-        </RouterLink>
-        <RouterLink
-          to="/data"
-          active-class="active"
-        >
-          <span aria-hidden="true">▤</span>数据管理
-        </RouterLink>
-        <div class="nav-label">
-          账号
-        </div>
-        <RouterLink
-          to="/accounts"
-          active-class="active"
-        >
-          <span aria-hidden="true">◎</span>米游社账号
-        </RouterLink>
-        <RouterLink
-          to="/miyoushe"
-          active-class="active"
-        >
-          <span aria-hidden="true">✓</span>米游社功能
-        </RouterLink>
-        <RouterLink
-          to="/settings"
-          active-class="active"
-        >
-          <span aria-hidden="true">⚙</span>个人设置
-        </RouterLink>
+          <div
+            v-if="item.group"
+            class="nav-label"
+          >
+            {{ item.group }}
+          </div>
+          <RouterLink
+            :to="item.path"
+            active-class="active"
+          >
+            <span aria-hidden="true">{{ item.icon }}</span>{{ item.title }}
+          </RouterLink>
+        </template>
       </nav>
       <p class="sidebar-foot">
-        GachaRecordsViewer<br>你的私人祈愿档案
+        GachaRecordsViewer<br>你的私人抽卡档案
       </p>
     </aside>
     <div class="workspace-body">
       <header class="workspace-header">
-        <span class="breadcrumb">祈愿档案 <span>/</span> {{ route.path === '/settings' ? '个人设置' : route.path === '/data' ? '数据管理' : route.path === '/records' ? '查询记录' : route.path === '/analysis' ? '统计分析' : route.path === '/accounts' ? '米游社账号' : route.path === '/miyoushe' ? '米游社功能' : route.path === '/help/miyoushe' ? '授权获取手册' : '概览' }}</span>
+        <span class="breadcrumb">{{ gameName }} <span>/</span> {{ page?.title ?? '授权获取手册' }}</span>
         <div class="user-actions">
           <span
             class="avatar"
@@ -113,7 +129,7 @@ onUnmounted(() => globalThis.removeEventListener('focus', refreshOnFocus));
       </header>
       <main class="workspace-main">
         <div
-          v-if="profilesError"
+          v-if="game === 'genshin' && profilesError"
           class="feedback error profile-load-error"
           role="alert"
         >

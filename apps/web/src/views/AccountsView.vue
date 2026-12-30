@@ -204,7 +204,7 @@ void load();
       从上方扫码添加，或手动导入本人凭证。不需要在线授权时，也可以直接使用 UIGF。
     </p><RouterLink
       class="outline-link"
-      to="/data"
+      to="/genshin/data"
     >
       导入 UIGF
     </RouterLink>

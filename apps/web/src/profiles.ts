@@ -1,18 +1,13 @@
-import { computed, ref, shallowRef, watch } from 'vue';
+import { ref, watch } from 'vue';
 import type { GameProfileSummary, ProfilesResponse } from '@gacha/contracts';
 import { errorMessage, userRequest, userSession } from './auth.js';
+import { createProfileSelection } from './profileSelection.js';
 
-export const profiles = shallowRef<GameProfileSummary[]>([]);
-export const selectedProfileId = ref<string | null>(null);
+const genshin = createProfileSelection<GameProfileSummary>('genshin');
+export const { profiles, selectedProfileId, currentProfile, selectProfile } = genshin;
+export const fgo = createProfileSelection<{ id: string; name: string }>('fgo');
 export const profilesLoading = ref(false), profilesError = ref('');
-export const currentProfile = computed(() => profiles.value.find((profile) => profile.id === selectedProfileId.value) ?? null);
 let generation = 0, owner: string | undefined;
-function savedSelection() { try { return sessionStorage.getItem(`grv.profile.${owner}`); } catch { return null; } }
-export function selectProfile(id: string) {
-  if (!owner || !profiles.value.some((profile) => profile.id === id)) return;
-  selectedProfileId.value = id;
-  try { sessionStorage.setItem(`grv.profile.${owner}`, id); } catch { /* Selection still works in memory. */ }
-}
 export async function refreshProfiles() {
   if (!owner) return false;
   const requestGeneration = ++generation;
@@ -20,10 +15,7 @@ export async function refreshProfiles() {
   try {
     const result = await userRequest<ProfilesResponse>('/api/profiles');
     if (requestGeneration !== generation) return false;
-    profiles.value = result.profiles;
-    const preferred = selectedProfileId.value ?? savedSelection();
-    const next = result.profiles.find((profile) => profile.id === preferred) ?? result.profiles[0];
-    if (next) selectProfile(next.id); else selectedProfileId.value = null;
+    genshin.replace(result.profiles);
     return true;
   } catch (error) {
     if (requestGeneration === generation) profilesError.value = `无法更新档案列表。${errorMessage(error)}`;
@@ -31,9 +23,8 @@ export async function refreshProfiles() {
   } finally { if (requestGeneration === generation) profilesLoading.value = false; }
 }
 watch(() => userSession.value?.user.id, (id) => {
-  generation++; owner = id; profiles.value = []; selectedProfileId.value = null;
+  generation++; owner = id; genshin.reset(id); fgo.reset(id);
   profilesLoading.value = false; profilesError.value = '';
-  if (id) void refreshProfiles();
 }, { immediate: true, flush: 'sync' });
 
 export const timezoneLabel = (offset: number) => `UTC${offset >= 0 ? '+' : ''}${offset}`;

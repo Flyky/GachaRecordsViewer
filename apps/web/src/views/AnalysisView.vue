@@ -308,7 +308,7 @@ watch(() => [currentProfile.value?.id, currentProfile.value?.dataVersion] as con
       导入 UIGF 后即可查看统计分析。
     </p><RouterLink
       class="outline-link"
-      to="/data"
+      to="/genshin/data"
     >
       前往数据管理
     </RouterLink>

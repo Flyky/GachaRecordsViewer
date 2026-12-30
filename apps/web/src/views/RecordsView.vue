@@ -324,7 +324,7 @@ const columns = computed<DataTableColumns<RecordListItem>>(() => {
       导入 UIGF 后即可查询记录。
     </p><RouterLink
       class="outline-link"
-      to="/data"
+      to="/genshin/data"
     >
       前往数据管理
     </RouterLink>

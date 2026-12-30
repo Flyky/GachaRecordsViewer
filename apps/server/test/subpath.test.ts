@@ -12,6 +12,11 @@ it('keeps login, cookie scope, CSRF, user management and authenticated APIs unde
     adminSessionVersion: deployment.adminSessionVersion, publicUrl: deployment.config.publicUrl,
   } });
   try {
+    for (const url of ['/gacha/genshin/analysis', '/gacha/fgo/records', '/gacha/records']) {
+      const page = await app.inject({ url, headers: { accept: 'text/html' } });
+      expect(page.statusCode).toBe(200);
+      expect(page.body).toContain('<base data-grv-base href="/gacha/">');
+    }
     const login = await app.inject({ method: 'POST', url: '/gacha/api/admin/login', headers: { origin: 'https://example.test' }, payload: { username: 'admin', password: deployment.config.adminPassword } });
     expect(login.statusCode).toBe(200);
     const setCookie = String(login.headers['set-cookie']);

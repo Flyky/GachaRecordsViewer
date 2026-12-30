@@ -239,12 +239,12 @@ onUnmounted(() => { active = false; generation++; readRevision++; globalThis.cle
             重试未完成卡池
           </NButton><RouterLink
             class="outline-link"
-            to="/records"
+            to="/genshin/records"
           >
             查看记录
           </RouterLink><RouterLink
             class="outline-link"
-            to="/data"
+            to="/genshin/data"
           >
             导出 UIGF
           </RouterLink>

@@ -4,7 +4,7 @@ import { NButton, NInput } from 'naive-ui';
 import { useRoute, useRouter } from 'vue-router';
 import BrandMark from '../components/BrandMark.vue';
 import { errorMessage, loginUser } from '../auth.js';
-import { loginDestination } from '../router.js';
+import { loginDestination } from '../games.js';
 const route = useRoute(), router = useRouter();
 const username = ref(''), password = ref(''), error = ref(''), busy = ref(false);
 async function submit() {
@@ -20,13 +20,13 @@ async function submit() {
   <main class="login-page">
     <section
       class="login-story"
-      aria-label="祈愿档案"
+      aria-label="抽卡档案"
     >
       <BrandMark />
       <div class="story-copy">
         <p class="eyebrow">
           YOUR WISHES, YOUR STORY
-        </p><h1>每一次祈愿，<br>都有迹可循。</h1><p>收藏旅途中的幸运，<br>也记住那些等待星光的日子。</p>
+        </p><h1>每一次抽卡，<br>都有迹可循。</h1><p>收藏旅途中的幸运，<br>也记住那些等待星光的日子。</p>
       </div>
       <div
         class="orbit-art"
@@ -35,7 +35,7 @@ async function submit() {
         <i /><i /><span>✦</span><b>✧</b>
       </div>
       <p class="story-footer">
-        原神 · 私人祈愿记录
+        原神 · FGO 国服
       </p>
     </section>
     <section class="login-panel">
@@ -43,7 +43,7 @@ async function submit() {
         <p class="eyebrow">
           欢迎回来
         </p><h2>登录你的档案</h2><p class="muted">
-          使用本应用的账号，继续你的祈愿旅程。
+          使用本应用的账号，查看你的私人抽卡档案。
         </p>
         <p
           v-if="route.query.notice === 'password-changed'"
