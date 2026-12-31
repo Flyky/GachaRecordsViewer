@@ -1,36 +1,26 @@
 # GachaRecordsViewer
 
-抽卡记录管理与分析 Web App，[GenshinGachaRecords](https://github.com/Flyky/GenshinGachaRecords) 的重写版本。
+管理原神和 FGO 国服抽卡记录的自托管 Web 应用，基于 [GenshinGachaRecords](https://github.com/Flyky/GenshinGachaRecords) 重写。支持多个本地用户，各自管理游戏账号和档案。使用 Node.js 24 和 pnpm 11.25.0，默认 SQLite，也可以选择 PostgreSQL。
 
-[R31 游戏切换](docs/r31-games.md) 已接入原神与 FGO 国服导航。FGO 已支持[登录 JSON 导入、档案合并和导出](docs/r34-fgo-login.md)以及[御主档案概览](docs/r35-fgo-overview.md)。管理员可在「资源数据 → FGO 国服」[刷新物品字典和历史卡池](docs/r33-fgo-resources.md)。
+## 0.2.0 · FGO 国服
 
-第一版功能与部署资料已整理。Debian 下的 Docker Compose 和原生 Node.js／systemd 操作见 [Debian 部署指南](docs/debian-deployment.md)；按最新安排，目标环境验证由用户稍后自行进行。
+在[游戏切换](docs/r31-games.md)中选择 FGO。只想离线使用时，直接在「数据管理」导入登录 JSON 或恢复御主备份，无需扫码。
 
-[R38 FGO 召唤记录](docs/r38-fgo-records.md) 支持按卡池、日期、物品和星级查询明细，在历史卡池中查看记录完整度和跳转补查。
+| 用途 | 说明 |
+| --- | --- |
+| 档案与召唤记录 | [导入和导出登录 JSON](docs/r34-fgo-login.md) · [御主概览](docs/r35-fgo-overview.md) · [履历查询与完整度](docs/r38-fgo-records.md) |
+| 在线获取 | [B 站授权](docs/r36-fgo-accounts.md) · [手动刷新与单池补查](docs/r37-fgo-sync.md) |
+| 数据分析 | [分组、年月与热力图](docs/r39-fgo-analysis.md) · [欧非与保底分析](docs/r40-fgo-luck.md) · [从者图鉴](docs/r41-fgo-servants.md) |
+| 数据迁移 | [御主备份恢复、履历 JSON 导入和 CSV 导出](docs/r42-fgo-archive.md) |
+| 管理员 | [更新 FGO 字典与卡池](docs/r33-fgo-resources.md) · [账号详情与在线功能开关](docs/r43-release.md) |
 
-[R39 FGO 统计分析](docs/r39-fgo-analysis.md) 支持按卡池查看物品分组、年月折线图和每日召唤热力图。
+**手动刷新会登录游戏，可能让其他设备掉线。** 首次授权和后续刷新分别确认。应用不自动刷新 FGO，不抓取友情池。登录快照中的卡池次数与逐抽明细分别保存。
 
-[R40 FGO 欧非分析](docs/r40-fgo-luck.md) 支持查看五星从者出率、UP 占比、获得间隔和逐池保底推算。升级后建议刷新 FGO 历史卡池和物品字典。
+## 部署与更新
 
-[R41 FGO 从者图鉴](docs/r41-fgo-servants.md) 支持查看持有状态和历史收藏，按职阶、星级及养成条件筛选，逐张查看技能、宝具、羁绊和冠位等信息。
-
-[R42 FGO 备份与履历](docs/r42-fgo-archive.md) 支持按御主备份和合并恢复、导入国服召唤履历 JSON、导出逐抽 CSV。
-
-## Debian 部署入口
-
-[R37 FGO 手动刷新](docs/r37-fgo-sync.md) 在「FGO → 数据管理」中提供登录快照、召唤履历增量合并及任务历史。确认刷新可能使正在游戏的账号掉线。无需新增配置或数据库迁移。
-
-[R36 FGO 账号授权](docs/r36-fgo-accounts.md) 新增迁移 0006。升级前备份数据库和包含主密钥的配置文件，重新构建并启动后自动迁移。
-
-[R32 FGO 档案](docs/r32-fgo-archives.md) 新增数据库迁移 0005，升级前请备份数据库及配置，重新构建并启动后会自动执行迁移。
-
-[R30 管理设置](docs/r30-admin.md) 增加字典来源切换、账号详情和活动时间。对应数据库迁移 0004。
-
-- [Debian：Docker 与原生 Node.js 完整步骤](docs/debian-deployment.md)
-- [容器备份、恢复与升级](docs/operations.md)
-- [配置字段与初始化规则](docs/deployment.md)
-
-本轮提交默认只保留本地，未自动 push。服务器从 GitHub 克隆前，请确认所选提交已包含 Dockerfile、Compose 和 deploy 目录，或直接上传对应源码。
+- [Debian 部署指南](docs/debian-deployment.md) 包含 Docker Compose、直接运行 pnpm、systemd 和 Nginx 子路径。
+- [配置字段与初始化规则](docs/deployment.md) · [容器备份、恢复与升级](docs/operations.md)
+- [0.2.0 升级说明](docs/r43-release.md) 包含数据库迁移、资源初始化和离线验证。升级前保存数据库与对应的 `config.toml`。
 
 ## 本地运行
 
@@ -50,7 +40,7 @@ pnpm build
 pnpm start
 ```
 
-此时单个服务在 [http://127.0.0.1:3000](http://127.0.0.1:3000) 提供前端和 API。`GET /api/health` 是进程存活检查，`GET /api/ready` 检查数据库是否可查询；两者都不检查米游社。
+此时单个服务在 [http://127.0.0.1:3000](http://127.0.0.1:3000) 提供前端和 API。`GET /api/health` 返回进程状态和版本号，`GET /api/ready` 检查数据库是否可查询。两者均不访问外部平台。
 
 首次启动默认使用 SQLite，在 `data/` 下生成 `config.toml` 和数据库。管理员随机密码与凭证加密密钥都在配置中；缺少字段时自动补齐。停止后直接修改配置再 `pnpm start`，无需环境变量；切换空 PostgreSQL 库不再校验旧部署标记。接口用法见[认证与管理员 API](docs/auth-api.md)，配置与兼容规则见[启动配置](docs/deployment.md)。开发代理固定使用 API 的 3000 端口。
 

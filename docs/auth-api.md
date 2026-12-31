@@ -22,13 +22,17 @@ R04 已提供后端接口；R05 已接入登录、初始密码提醒、改密和
 | `POST /api/admin/login` | `username: "admin"`、`password` | 200，`{ admin: { username: "admin" }, csrfToken }`，设置独立管理 Cookie |
 | `GET /api/admin/me` | 无 | 200，同上，恢复当前管理会话信息 |
 | `POST /api/admin/logout` | `{}` | 204，删除管理会话并清除 Cookie |
-| `GET /api/admin/users` | 无 | 200，`{ users: [...] }`，用于选择重置对象 |
+| `GET /api/admin/users` | 无 | 200，`{ users: [...] }`，含米游社及 B 站授权数量、御主数量、最近登录时间 |
+| `GET /api/admin/users/:id` | 无 | 200，用户活动和原神、FGO 档案摘要 |
+| `GET /api/admin/features` | 无 | 200，`genshinTopup`、`fgoOnline` 和最近修改时间 `updatedAt` |
+| `POST /api/admin/features/fgo-online` | `enabled` 布尔值 | 200，保存 FGO 在线功能开关，返回全部开关状态 |
+| `POST /api/admin/features/genshin-topup` | `enabled` 布尔值 | 200，保存原神充值开关，返回全部开关状态 |
 | `POST /api/admin/users` | `username` | 201，`{ user, initialPassword: "12345678" }` |
 | `POST /api/admin/users/:id/reset-password` | `{}` | 200，同上，恢复初始密码状态并撤销目标用户全部会话 |
 
 管理员密码来自本机配置 `[admin].password`，长度为 8–1024 字符。修改配置并重启后，旧管理密码及会话失效，普通用户会话保留。管理员身份不占用普通用户表，管理 Cookie 不能用于普通账号接口；普通用户 Cookie 也不能调用管理接口。
 
-管理员账号业务包含创建和重置，账号列表是重置所需辅助。R17 按用户新需求增加物品字典状态与刷新接口，详见 [R17 更新](r17-updates.md)。无删除账号、修改他人资料或查看他人记录接口。
+管理员可查看[原神活动摘要](r30-admin.md)和 [FGO 档案摘要](r43-release.md)，不可通过管理接口下载用户登录快照、逐抽明细或凭证。普通用户通过 `GET /api/features` 读取功能开关。
 
 ## Cookie、CSRF 与前端接入
 

@@ -39,7 +39,7 @@ credential_key = "<首次启动自动生成，保留原值>"
 
 管理员用户名固定为 admin。密码修改后重启，旧管理员会话失效，普通用户会话不受影响。配置包含密码、数据库连接和加密密钥，应保持仅服务账号可读，避免公开。
 
-`security.credential_key` 用于解密已保存的米游社 Token，不能随意更换。若目标库没有任何加密凭证（即便已经有账号和抽卡记录），密钥不一致时会自动采用当前配置的密钥，保留用户与记录，使旧会话失效。只有目标库已保存加密凭证且密钥不一致时才报 KEY_MISMATCH，此时应使用该数据库原来的配置。
+`security.credential_key` 用于保护米游社凭证、B 站授权和加密订单数据，不能随意更换。若目标库没有这些加密数据，即便已有账号和抽卡记录，密钥不一致时也会自动采用当前配置的密钥，保留用户与记录，使旧会话失效。出现 KEY_MISMATCH 时应恢复该数据库原来的配置。详见 [0.2.0 升级说明](r43-release.md)。
 
 ## 修改为 PostgreSQL
 
@@ -75,7 +75,7 @@ user_timezone = "Asia/Shanghai"
 
 public_url 的协议、域名、端口仍需与实际访问地址一致，以供 Cookie 和跨站请求保护使用。HTTPS 子路径 Cookie 使用 __Secure- 前缀、Path=/gacha/，根路径 HTTPS 继续使用 __Host-。没有放松 Origin／CSRF／用户隔离检查。
 
-容器探针仍可访问内部根路径 /api/health、/api/ready；浏览器使用带子路径的 API。ready 检查数据库，不检查米游社。
+容器探针仍可访问内部根路径 /api/health、/api/ready，浏览器使用带子路径的 API。health 显示应用版本，ready 检查数据库。两者都不访问外部平台。
 
 ## Docker 与可选环境变量
 

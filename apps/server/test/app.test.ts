@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { APP_NAME } from '@gacha/contracts';
+import { APP_NAME, APP_VERSION } from '@gacha/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 
@@ -34,7 +34,7 @@ describe('application bootstrap', () => {
     const response = await app.inject('/api/health');
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ status: 'ok', service: APP_NAME });
+    expect(response.json()).toEqual({ status: 'ok', service: APP_NAME, version: APP_VERSION });
     expect((await app.inject('/')).statusCode).toBe(404);
   });
 
@@ -52,6 +52,7 @@ describe('application bootstrap', () => {
     expect((await app.inject('/api/health')).json()).toEqual({
       status: 'ok',
       service: APP_NAME,
+      version: APP_VERSION,
     });
   });
 

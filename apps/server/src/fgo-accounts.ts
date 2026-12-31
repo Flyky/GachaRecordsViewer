@@ -147,13 +147,17 @@ export function registerFgoAccounts(app: FastifyInstance, auth: AuthOptions, cli
   const subject = (request: FastifyRequest) => ({ owner: request.principal!.user!.id, sessionHash: request.principal!.sessionHash });
   const guard = { onRequest: app.authenticateUser, bodyLimit: 1024 };
   const empty = { ...guard, schema: { body: { type: 'object', additionalProperties: false, properties: {} } } };
+  const onlineEnabled = () => auth.fgoOnlineEnabled?.() ?? true;
+  const requireOnline = async () => {
+    if (!onlineEnabled()) throw new ApiError(403, 'FGO_ONLINE_DISABLED');
+  };
   const base = '/api/fgo/accounts';
   app.addHook('onClose', async () => service.close());
   app.get(base, guard, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    return { accounts: await service.list(subject(request).owner) };
+    return { accounts: await service.list(subject(request).owner), onlineEnabled: onlineEnabled() };
   });
-  app.post<{ Body: { accountId?: string } }>(base + '/qr', { ...guard, schema: { body: {
+  app.post<{ Body: { accountId?: string } }>(base + '/qr', { ...guard, preHandler: requireOnline, schema: { body: {
     type: 'object', additionalProperties: false, properties: { accountId: { type: 'string', minLength: 1, maxLength: 128 } },
   } } }, async (request, reply) => {
     const user = subject(request);
@@ -162,11 +166,11 @@ export function registerFgoAccounts(app: FastifyInstance, auth: AuthOptions, cli
     return service.create(user, request.body.accountId);
   });
   type Params = { Params: { id: string } };
-  app.post<Params>(base + '/qr/:id/poll', empty, async (request, reply) => {
+  app.post<Params>(base + '/qr/:id/poll', { ...empty, preHandler: requireOnline }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     return service.poll(subject(request), request.params.id);
   });
-  app.post<Params>(base + '/qr/:id/save', empty, async request => service.save(subject(request), request.params.id));
+  app.post<Params>(base + '/qr/:id/save', { ...empty, preHandler: requireOnline }, async request => service.save(subject(request), request.params.id));
   app.post<Params>(base + '/qr/:id/cancel', empty, async (request, reply) => {
     service.cancel(subject(request), request.params.id); return reply.code(204).send();
   });

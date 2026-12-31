@@ -136,6 +136,7 @@ export function registerFgoSync(app: FastifyInstance, auth: AuthOptions, account
       confirmLogoutRisk: { const: true }, poolId: { type: 'string', pattern: '^[1-9][0-9]{0,9}$' } },
   } } }, async (request, reply) => {
     const owner = request.principal!.user!.id, input = request.body;
+    if (auth.fgoOnlineEnabled?.() === false) throw new ApiError(403, 'FGO_ONLINE_DISABLED');
     if (input.confirmLogoutRisk !== true) throw new ApiError(400, 'FGO_CONFIRM_REQUIRED');
     limiter.consume(request.ip, 'fgo-sync:' + owner);
     const credential = await accounts.forRefresh(owner, input.accountId);

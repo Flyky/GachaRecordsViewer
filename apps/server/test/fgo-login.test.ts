@@ -179,6 +179,13 @@ it('merges only the signed-in user’s FGO data, backfills absent pools and expo
     expect((await upload(a, { ...history, masterId: master })).statusCode).toBe(400);
     expect((await upload(a, history)).json()).toMatchObject({ inserted: 2, duplicates: 0 });
     expect((await upload(a, history)).json()).toMatchObject({ inserted: 0, duplicates: 2 });
+    const users = (await app.inject({ url: '/gacha/api/admin/users', headers: admin })).json().users;
+    expect(users).toMatchObject([{ fgoProfileCount: 2, fgoAccountCount: 0 }, { fgoProfileCount: 1, fgoAccountCount: 0 }]);
+    expect(JSON.stringify(users)).not.toContain(master);
+    const details = await app.inject({ url: '/gacha/api/admin/users/' + owner, headers: admin });
+    expect(details.json().fgoProfiles).toContainEqual({ masterId: '9', name: '御主', level: 150,
+      capturedAt: new Date(1700000300000).toISOString(), recordCount: 2 });
+    expect(details.body).not.toMatch(/userGame|userSvt|friendCode|historyId|itemId|do-not-retain/);
     expect((await app.inject({ url: endpoint + '/archive', headers: b })).statusCode).toBe(404);
     const backup = await app.inject({ url: endpoint + '/archive', headers: a });
     expect(backup.headers['cache-control']).toBe('no-store');

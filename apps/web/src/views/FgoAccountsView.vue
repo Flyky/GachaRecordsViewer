@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import { NButton, NModal, NPopconfirm } from 'naive-ui';
 import type { FgoAccount, FgoQrSession, FgoQrStart } from '@gacha/contracts';
 import { errorMessage, userRequest } from '../auth.js';
+import { fgoOnline } from '../profiles.js';
 
 const base = '/api/fgo/accounts';
 const accounts = shallowRef<FgoAccount[]>([]), loaded = ref(false);
@@ -18,8 +19,8 @@ let active = true, epoch = 0, pollTimer: ReturnType<typeof setTimeout> | undefin
 async function load() {
   busy.value = 'list'; error.value = '';
   try {
-    const data = await userRequest<{ accounts: FgoAccount[] }>(base);
-    if (active) { accounts.value = data.accounts; loaded.value = true; }
+    const data = await userRequest<{ accounts: FgoAccount[]; onlineEnabled: boolean }>(base);
+    if (active) { accounts.value = data.accounts; fgoOnline.value = data.onlineEnabled; loaded.value = true; }
   } catch (cause) { error.value = errorMessage(cause); }
   finally { busy.value = ''; }
 }
@@ -109,6 +110,7 @@ onUnmounted(() => { active = false; clear(); });
     <div class="list-heading">
       <h2>已授权的 B 站账号</h2>
       <NButton
+        v-if="fgoOnline"
         type="primary"
         :disabled="!!busy || !loaded"
         @click="begin(null)"
@@ -116,7 +118,16 @@ onUnmounted(() => { active = false; clear(); });
         添加账号
       </NButton>
     </div>
-    <p class="field-hint">
+    <p
+      v-if="loaded && !fgoOnline"
+      class="field-hint"
+    >
+      管理员已关闭 FGO 在线功能。仍可查看、解除已有授权和管理本地档案。
+    </p>
+    <p
+      v-else-if="fgoOnline"
+      class="field-hint"
+    >
       B 站 UID 和御主 ID 分开管理。授权后可在 <RouterLink to="/fgo/data">
         数据管理
       </RouterLink> 中手动刷新。
@@ -170,6 +181,7 @@ onUnmounted(() => { active = false; clear(); });
       </div>
       <div class="button-row">
         <NButton
+          v-if="fgoOnline"
           :disabled="!!busy"
           @click="begin(account)"
         >

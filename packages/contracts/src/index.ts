@@ -1,11 +1,14 @@
+import manifest from '../../../package.json' with { type: 'json' };
 export * from './fgo.js';
 export * from './fgo-archive.js';
 export const APP_NAME = 'GachaRecordsViewer';
+export const APP_VERSION = manifest.version;
 
-/** Process liveness only; storage and upstream capability checks come later. */
+/** Process liveness only. Database readiness has its own endpoint. */
 export interface HealthResponse {
   status: 'ok';
   service: typeof APP_NAME;
+  version: string;
 }
 
 export interface LocalUser {
@@ -19,6 +22,8 @@ export interface UserSessionResponse { user: LocalUser; csrfToken: string }
 export interface AdminSessionResponse { admin: { username: 'admin' }; csrfToken: string }
 export interface AdminUserSummary extends LocalUser {
   communityCount: number;
+  fgoAccountCount: number;
+  fgoProfileCount: number;
   lastLoginAt: string | null;
 }
 export interface AdminUsersResponse { users: AdminUserSummary[] }
@@ -26,6 +31,7 @@ export interface AdminUserDetail extends AdminUserSummary {
   lastRefreshAt: string | null;
   lastCheckinAt: string | null;
   communityAccounts: string[];
+  fgoProfiles: { masterId: string; name: string; level: number | null; capturedAt: string | null; recordCount: number }[];
   profiles: { accountId: string | null; uid: string; region: string; recordCount: number }[];
 }
 export type DictionarySource = 'github' | 'api';
@@ -208,7 +214,7 @@ export interface BannerStatus {
   source: string; version: string; count: number; firstStart: string; lastEnd: string; updatedAt: string;
   storage: 'builtin' | 'database'; updating: boolean; cacheWarning: boolean;
 }
-export interface FeatureSettings { genshinTopup: boolean; updatedAt: string | null }
+export interface FeatureSettings { genshinTopup: boolean; fgoOnline: boolean; updatedAt: string | null }
 export interface DataSourceSettings { githubProxy: string; updatedAt: string | null }
 export const DICTIONARY_RESOURCES = (['characters', 'weapons'] as const).flatMap((folder) =>
   (['ChineseSimplified', 'English'] as const).map((language) => ({ folder, language,

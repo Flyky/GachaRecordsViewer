@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import fastifyStatic from '@fastify/static';
-import { APP_NAME, type HealthResponse } from '@gacha/contracts';
+import { APP_NAME, APP_VERSION, type HealthResponse } from '@gacha/contracts';
 import type { DatabaseConnection } from '@gacha/db';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyServerOptions } from 'fastify';
 import { registerAuth, type AuthOptions } from './auth/routes.js';
@@ -72,6 +72,7 @@ export async function buildApp(options: AppOptions = {}) {
     target.get<{ Reply: HealthResponse }>('/api/health', async () => ({
       status: 'ok',
       service: APP_NAME,
+      version: APP_VERSION,
     }));
     target.get('/api/ready', async (_request, reply) => {
       try {
@@ -105,7 +106,8 @@ export async function buildApp(options: AppOptions = {}) {
       const features = await featureService(options.auth.connection, options.auth.now);
       site.addHook('onClose', async () => { await banners.close(); });
       site.addHook('onClose', async () => { await metadata.close(); });
-      const auth = { ...options.auth, metadataCatalog: metadata.catalog, bannerSnapshot: banners.get, genshinTopupEnabled: features.topupEnabled };
+      const auth = { ...options.auth, metadataCatalog: metadata.catalog, bannerSnapshot: banners.get,
+        genshinTopupEnabled: features.topupEnabled, fgoOnlineEnabled: features.fgoOnlineEnabled };
       await registerAuth(site, auth);
       registerMetadata(site, metadata);
       registerBanners(site, banners);

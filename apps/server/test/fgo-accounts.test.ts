@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { bindInstallation, fgoAccountRepository, fgoRepository, openConnection, repositories } from '@gacha/db';
+import { bindInstallation, fgoAccountRepository, fgoRepository, openConnection, repositories, snapshotRepository } from '@gacha/db';
+import { featureService } from '../src/features.js';
 import { biliQrClient, type BiliQrClient } from '@gacha/providers';
 import { buildApp } from '../src/app.js';
 import { fgoAccounts } from '../src/fgo-accounts.js';
@@ -70,7 +71,7 @@ it('isolates QR sessions, requires explicit save, persists only encrypted creden
     };
     expect((await post('/qr', {}, { origin })).statusCode).toBe(401);
     expect((await post('/qr', {}, { cookie: a.cookie, origin })).statusCode).toBe(403);
-    expect((await app.inject({ url: base, headers: a })).json()).toEqual({ accounts: [] });
+    expect((await app.inject({ url: base, headers: a })).json()).toEqual({ accounts: [], onlineEnabled: true });
     expect(calls).toBe(0);
     const path = await start();
     expect((await post(path + '/poll', {}, b)).statusCode).toBe(404);
@@ -86,10 +87,32 @@ it('isolates QR sessions, requires explicit save, persists only encrypted creden
     expect(save.statusCode).toBe(200);
     expect(save.body).not.toContain(secret);
     expect((await post(path + '/save')).statusCode).toBe(404);
-    expect((await app.inject({ url: base, headers: b })).json()).toEqual({ accounts: [] });
+    expect((await app.inject({ url: base, headers: b })).json()).toEqual({ accounts: [], onlineEnabled: true });
     expect((await post('/' + id + '/remove', {}, b)).statusCode).toBe(404);
     const stored = (await accounts.get(user.id, id))!;
     expect(stored.encrypted_value).not.toContain(secret);
+    const adminLogin = await app.inject({ method: 'POST', url: '/gacha/api/admin/login', headers: { origin },
+      payload: { username: 'admin', password: auth.adminPassword } });
+    const admin = { cookie: String(adminLogin.headers['set-cookie']).split(';')[0]!, 'x-csrf-token': adminLogin.json().csrfToken as string, origin };
+    const detail = await app.inject({ url: '/gacha/api/admin/users/' + user.id, headers: admin });
+    expect(detail.json()).toMatchObject({ fgoAccountCount: 1, fgoProfileCount: 1, fgoProfiles: [{ masterId: '10', recordCount: 0 }] });
+    expect(detail.body).not.toMatch(/fixture-access-token|encrypted|payload_json|mid|revision|friendCode/i);
+    const setting = '/gacha/api/admin/features/fgo-online';
+    const toggle = (enabled: boolean, headers = admin) => app.inject({ method: 'POST', url: setting, headers, payload: { enabled } });
+    expect((await toggle(false, a)).statusCode).toBe(401);
+    expect((await toggle(false)).json()).toMatchObject({ fgoOnline: false, genshinTopup: true });
+    expect((await featureService(connection)).fgoOnlineEnabled()).toBe(false);
+    const count = calls;
+    for (const suffix of ['/qr', path + '/poll', path + '/save']) {
+      expect((await post(suffix)).json().error.code).toBe('FGO_ONLINE_DISABLED');
+    }
+    expect(calls).toBe(count);
+    const blocked = await app.inject({ method: 'POST', url: '/gacha/api/fgo/sync', headers: a,
+      payload: { accountId: 'not-a-real-account', server: 'android', confirmLogoutRisk: true } });
+    expect(blocked.json().error.code).toBe('FGO_ONLINE_DISABLED');
+    expect((await app.inject({ url: base, headers: a })).json()).toMatchObject({ onlineEnabled: false, accounts: [{ id }] });
+    expect((await app.inject({ url: '/gacha/api/fgo/profiles/' + profile.id + '/records', headers: a })).statusCode).toBe(200);
+    expect((await toggle(true)).json().fgoOnline).toBe(true);
     const miyoushe = new CredentialVault(credentialKey);
     expect(() => miyoushe.open(stored.encrypted_value, user.id, mid, stored.revision)).toThrow('CREDENTIAL_DECRYPT_FAILED');
     miyoushe.destroy();
@@ -113,6 +136,7 @@ it('isolates QR sessions, requires explicit save, persists only encrypted creden
       time += 1801000;
       expect((await post(expired + '/poll')).statusCode).toBe(404);
       await expect(reopened.forRefresh(user.id, id)).rejects.toThrow('FGO_AUTH_EXPIRED');
+      await toggle(false);
       expect((await post('/' + id + '/remove')).statusCode).toBe(204);
       expect(await accounts.get(user.id, id)).toBeUndefined();
       expect(await fgoRepository(connection).get(user.id, profile.id)).toBeDefined();
@@ -129,4 +153,17 @@ it('isolates QR sessions, requires explicit save, persists only encrypted creden
       expect(await accounts.list(user.id)).toEqual([]);
     } finally { reopened.close(); }
   } finally { await app.close(); credentialKey.fill(0); await connection.close(); }
+});
+
+it('upgrades legacy feature settings without enabling a disabled top-up or losing FGO preferences', async () => {
+  const connection = await openConnection({ driver: 'sqlite', filename: ':memory:' });
+  try {
+    await connection.migrate();
+    await snapshotRepository(connection).save('feature-settings', { genshinTopup: false, updatedAt: new Date().toISOString() });
+    const features = await featureService(connection);
+    expect(features.status()).toMatchObject({ genshinTopup: false, fgoOnline: true });
+    await features.set('fgoOnline', false);
+    await features.set('genshinTopup', true);
+    expect((await featureService(connection)).status()).toMatchObject({ genshinTopup: true, fgoOnline: false });
+  } finally { await connection.close(); }
 });

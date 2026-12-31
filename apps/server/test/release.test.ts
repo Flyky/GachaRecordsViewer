@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { cp, readFile } from 'node:fs/promises';
 import { openConnection, type DatabaseConfig } from '@gacha/db';
 import { decodeUigf } from '@gacha/uigf';
+import { APP_VERSION } from '@gacha/contracts';
 import { expect, it } from 'vitest';
 import { sql, temporaryDirectory, temporaryPostgres } from '../../../packages/db/test/helpers.js';
 import { pull, sample } from '../../../packages/uigf/test/fixtures.js';
@@ -79,6 +80,8 @@ for (const driver of ['sqlite', 'postgres'] as const) {
       expect(digest(await readFile(deployment!.config.configFile, 'utf8'))).toBe(configDigest);
       expect((await get('/api/auth/me', a)).statusCode).toBe(200); expect((await get('/api/admin/me', admin)).statusCode).toBe(200);
       expect((await get('/api/ready')).statusCode).toBe(200);
+      expect((await get('/api/health')).json().version).toBe(APP_VERSION);
+      expect((await get('/api/fgo/profiles', a)).json()).toMatchObject({ profiles: [], onlineEnabled: true });
       expect((await app!.inject({ url: '/accounts', headers: { accept: 'text/html' } })).headers['content-type']).toContain('text/html');
       expect((await get('/data/config.toml')).statusCode).toBe(404); expect((await get('/data/credential-key')).body).not.toContain(secret);
       const owner = (await get('/api/auth/me', a)).json().user.id;
@@ -95,6 +98,7 @@ for (const driver of ['sqlite', 'postgres'] as const) {
       const daily = (await get(`/api/profiles/${profileId}/analysis/daily?year=2024`, a)).json(); expect(daily.days).toHaveLength(366); expect(daily.total).toBe(1);
       for (const version of ['v4.0', 'v4.1', 'v4.2']) {
         const exported = await get(`/api/uigf/export/${profileId}?version=${version}`, a); expect(exported.statusCode).toBe(200);
+        expect(exported.json().info.export_app_version).toBe(APP_VERSION);
         expect(decodeUigf(exported.json()).profiles[0]?.records.map((row) => row.id).sort()).toEqual(document.hk4e![0]!.list.map((row) => row.id).sort());
         expect(exported.body).not.toContain(secret);
       }

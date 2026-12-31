@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { NButton, NInput, NSpin, NTabPane, NTabs } from 'naive-ui';
+import { APP_VERSION } from '@gacha/contracts';
 import BrandMark from '../components/BrandMark.vue';
 import AdminFgoResource from '../components/AdminFgoResource.vue';
 import AdminResources from '../components/AdminResources.vue';
@@ -99,7 +100,7 @@ async function signOut() {
     >
       <section class="page-heading">
         <p class="eyebrow">
-          ADMINISTRATION
+          ADMINISTRATION · v{{ APP_VERSION }}
         </p><h1>管理设置</h1><p class="muted">
           管理公共资源、普通账号和应用功能。
         </p>

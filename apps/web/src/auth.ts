@@ -112,7 +112,8 @@ export const saveDataSources = (githubProxy: string) => request<DataSourceSettin
 export const refreshBanners = (useProxy = false) => request<BannerStatus>('/api/admin/banners/refresh', 'admin', { useProxy }, 60000);
 export const importBanners = (content: string) => request<BannerStatus>('/api/admin/banners/import', 'admin', { content }, 60000);
 export const getAdminFeatures = () => request<FeatureSettings>('/api/admin/features', 'admin');
-export const setGenshinTopup = (enabled: boolean) => request<FeatureSettings>('/api/admin/features/genshin-topup', 'admin', { enabled });
+export const setAdminFeature = (feature: 'genshin-topup' | 'fgo-online', enabled: boolean) =>
+  request<FeatureSettings>('/api/admin/features/' + feature, 'admin', { enabled });
 export function errorMessage(error: unknown) {
   if (!(error instanceof ApiError)) return '操作未完成，请稍后重试。';
   if (error.code === 'RATE_LIMITED') return `尝试次数较多，请约 ${Math.max(1, Math.ceil(error.retryAfter / 60))} 分钟后再试。`;
@@ -131,6 +132,7 @@ export function errorMessage(error: unknown) {
     FGO_SNAPSHOT_MISSING: '找不到该御主的登录快照，请刷新档案后重试。',
     PROFILE_NOT_FOUND: '档案不存在或不可访问，请刷新档案列表。',
     FGO_ACCOUNT_MISSING: '未找到这份授权，请重新读取账号列表。',
+    FGO_ONLINE_DISABLED: '管理员已关闭 FGO 在线功能，请刷新页面。已有授权与本地档案仍会保留。',
     FGO_ACCOUNT_EXISTS: '此 B 站账号已保存，请关闭弹窗后使用“重新授权”。',
     FGO_ACCOUNT_MISMATCH: '扫码账号与原账号不同，原授权保持不变。',
     FGO_ACCOUNT_CHANGED: '原授权已变更，请重新读取账号列表。',

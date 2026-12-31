@@ -40,11 +40,11 @@ onMounted(load);
     >
       <dl>
         <dt>最近登录</dt><dd>{{ format(detail.lastLoginAt) }}</dd>
-        <dt>最近数据刷新</dt><dd>{{ format(detail.lastRefreshAt) }}</dd>
+        <dt>最近原神刷新</dt><dd>{{ format(detail.lastRefreshAt) }}</dd>
         <dt>最近米游社签到</dt><dd>{{ format(detail.lastCheckinAt) }}</dd>
       </dl>
       <p class="field-hint">
-        数据刷新包括抽卡同步和导入。签到只计算本应用实际签到成功的任务。
+        原神刷新包括祈愿同步和导入。签到只计算本应用实际签到成功的任务。
       </p>
       <h3>米游社账号 {{ detail.communityCount }} 个 · 原神档案 {{ detail.profiles.length }} 个</h3>
       <p
@@ -73,6 +73,30 @@ onMounted(load);
           <span>UID {{ profile.uid }} · {{ regionLabel(profile.region) }}</span>
           <b>{{ profile.recordCount.toLocaleString() }} 抽</b>
         </div>
+      </section>
+      <h3>FGO 国服 · 御主 {{ detail.fgoProfileCount }} 位</h3>
+      <p class="field-hint">
+        已保存 {{ detail.fgoAccountCount }} 份 B 站授权，含已过期授权。授权与御主档案分别统计。
+      </p>
+      <p
+        v-if="!detail.fgoProfiles.length"
+        class="muted"
+      >
+        暂无御主档案。
+      </p>
+      <section
+        v-for="master in detail.fgoProfiles"
+        :key="master.masterId"
+        class="account-group"
+      >
+        <strong>{{ master.name }}<template v-if="master.level !== null"> · Lv.{{ master.level }}</template></strong>
+        <div class="profile-row">
+          <span>御主 ID {{ master.masterId }}</span>
+          <b>已保存 {{ master.recordCount.toLocaleString() }} 抽</b>
+        </div>
+        <p class="field-hint">
+          登录快照 {{ format(master.capturedAt) }}
+        </p>
       </section>
     </div>
     <div v-else-if="error">

@@ -97,7 +97,7 @@ async function reset() {
         </NButton>
       </div>
       <p class="muted">
-        点击用户名查看绑定账号、原神档案和最近活动。
+        点击用户名查看原神与 FGO 档案、授权数量和最近活动。
       </p>
       <p
         v-if="listError"
@@ -138,6 +138,8 @@ async function reset() {
             </NTag>
             <div class="user-meta">
               <span>米游社 {{ user.communityCount }} 个</span>
+              <span>B 站授权 {{ user.fgoAccountCount }} 个</span>
+              <span>FGO 御主 {{ user.fgoProfileCount }} 位</span>
               <span>最近登录 {{ user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : '暂无记录' }}</span>
             </div>
           </div><NButton

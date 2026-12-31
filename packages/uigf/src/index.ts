@@ -1,4 +1,5 @@
 import { Ajv2020 } from 'ajv/dist/2020.js';
+import manifest from '../../../package.json' with { type: 'json' };
 import { compareIds, decimalId, gameTime, genshinMetadata, pityGroup, resolveMetadata, type ItemType, type Rank, type MetadataHints, type MetadataCatalog } from '@gacha/gacha-core';
 export type { MetadataCatalog, MetadataSnapshot } from '@gacha/gacha-core';
 import v40 from './schemas/v4.0.json' with { type: 'json' };
@@ -152,7 +153,7 @@ export function encodeUigf(profiles: readonly ExportProfile[], version: UigfVers
   if (!isUigfVersion(version)) throw new UigfError('UNSUPPORTED_UIGF_VERSION');
   const pending = profiles.reduce((count, profile) => count + profile.records.filter((record) => resolveRawMetadata(record.itemId, record.metadata, catalog).itemId === null).length, 0);
   if (pending) throw new UigfError('ITEM_IDS_PENDING', { count: pending });
-  const document: UigfDocument = { info: { export_timestamp: Math.floor(now / 1000), export_app: 'GachaRecordsViewer', export_app_version: '0.1.0', version },
+  const document: UigfDocument = { info: { export_timestamp: Math.floor(now / 1000), export_app: 'GachaRecordsViewer', export_app_version: manifest.version, version },
     hk4e: profiles.map((profile) => {
       const languages = new Set(profile.records.filter((record) => record.metadata.name || record.metadata.item_type).map((record) => record.metadata.lang ?? 'unknown'));
       if (profile.lang) languages.add(profile.lang);

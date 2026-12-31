@@ -237,7 +237,7 @@ function identified(count: number) {
     <GameIcon game="fgo" />
     <h2>暂无御主档案</h2>
     <p class="muted">
-      手动刷新或导入国服登录 JSON，查看御主资料、资源和召唤次数。
+      在数据管理中导入国服登录 JSON 或恢复备份，查看御主资料、资源和召唤次数。
     </p>
     <RouterLink
       class="outline-link"

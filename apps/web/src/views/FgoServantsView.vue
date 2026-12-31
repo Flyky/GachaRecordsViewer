@@ -304,7 +304,7 @@ onUnmounted(() => { epoch++; });
     <template v-else>
       <h2>暂无御主档案</h2>
       <p class="muted">
-        导入登录 JSON 或手动刷新后，即可查看从者图鉴和养成信息。
+        保存登录快照后，即可查看从者图鉴和养成信息。
       </p>
       <RouterLink
         class="outline-link"

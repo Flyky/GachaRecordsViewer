@@ -15,7 +15,8 @@ export function registerFgoLogin(app: FastifyInstance, auth: AuthOptions, resour
   registerFgoArchive(app, repo, friendPool, auth.now ?? Date.now);
   app.get('/api/fgo/profiles', { onRequest: app.authenticateUser }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    return { profiles: await repo.summaries(request.principal!.user!.id), friendPoolIds: resources.banners.idsWhere(pool => pool.type === 'friendPoint') };
+    return { profiles: await repo.summaries(request.principal!.user!.id), onlineEnabled: auth.fgoOnlineEnabled?.() ?? true,
+      friendPoolIds: resources.banners.idsWhere(pool => pool.type === 'friendPoint') };
   });
   app.post<{ Body: { document: unknown } }>('/api/fgo/login/import', {
     onRequest: app.authenticateUser, bodyLimit: MAX_FGO_LOGIN_BYTES,

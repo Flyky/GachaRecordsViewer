@@ -8,14 +8,16 @@ export const { profiles, selectedProfileId, currentProfile, selectProfile } = ge
 export const fgo = createProfileSelection<FgoProfileSummary>('fgo');
 export const fgoLoading = ref(false), fgoError = ref('');
 export const fgoFriendPools = shallowRef(new Set<string>());
+export const fgoOnline = ref(false);
 let fgoGeneration = 0;
 export async function refreshFgoProfiles(select?: string) {
   if (!owner) return;
   const epoch = ++fgoGeneration;
   fgoLoading.value = true; fgoError.value = '';
   try {
-    const result = await userRequest<{ profiles: FgoProfileSummary[]; friendPoolIds: string[] }>('/api/fgo/profiles');
+    const result = await userRequest<{ profiles: FgoProfileSummary[]; friendPoolIds: string[]; onlineEnabled: boolean }>('/api/fgo/profiles');
     if (epoch !== fgoGeneration) return;
+    fgoOnline.value = result.onlineEnabled;
     fgoFriendPools.value = new Set(result.friendPoolIds);
     fgo.replace(result.profiles);
     if (select) fgo.selectProfile(select);
@@ -41,6 +43,7 @@ export async function refreshProfiles() {
 }
 watch(() => userSession.value?.user.id, (id) => {
   fgoGeneration++; fgoLoading.value = false; fgoError.value = ''; fgoFriendPools.value = new Set();
+  fgoOnline.value = false;
   generation++; owner = id; genshin.reset(id); fgo.reset(id);
   profilesLoading.value = false; profilesError.value = '';
 }, { immediate: true, flush: 'sync' });

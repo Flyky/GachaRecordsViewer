@@ -251,7 +251,7 @@ watch(years, options => {
     >
       <h2>{{ selected.length ? '所选卡池暂无逐抽明细' : '暂无逐抽明细' }}</h2>
       <p class="muted">
-        登录 JSON 仅提供卡池累计次数。手动刷新可获取游戏仍保留的明细。
+        登录 JSON 仅提供卡池累计次数。可在数据管理中导入召唤履历或恢复备份。
       </p>
       <NButton
         v-if="selected.length && rows.length"
@@ -282,7 +282,7 @@ watch(years, options => {
   >
     <h2>{{ profile ? '暂无召唤记录' : '暂无御主档案' }}</h2>
     <p class="muted">
-      手动刷新后，可按物品、月份和日期查看召唤明细统计。
+      保存逐抽履历后，可按物品、月份和日期查看召唤明细统计。
     </p>
     <RouterLink
       class="outline-link"

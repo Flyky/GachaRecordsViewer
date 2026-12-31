@@ -105,6 +105,8 @@ dist
 
 # Personal gacha data and runtime secrets
 gacha-list-*.json
+fgo-cn-*.json
+fgo-cn-*.csv
 uigf-*.json
 /[Uu][Ii][Gg][Ff]*.json
 data/

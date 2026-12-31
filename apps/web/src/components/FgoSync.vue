@@ -4,7 +4,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import { NButton, NInput, NModal, NSelect } from 'naive-ui';
 import type { FgoAccount, FgoServer, FgoSyncJob } from '@gacha/contracts';
 import { errorMessage, userRequest } from '../auth.js';
-import { refreshFgoProfiles } from '../profiles.js';
+import { fgoOnline, refreshFgoProfiles } from '../profiles.js';
 
 const accounts = shallowRef<FgoAccount[]>([]), jobs = shallowRef<FgoSyncJob[]>([]);
 const poolId = useRoute().query.poolId;
@@ -48,14 +48,16 @@ async function load() {
   error.value = ''; loading.value = true;
   try {
     await update();
-    const result = await userRequest<{ accounts: FgoAccount[] }>('/api/fgo/accounts');
+    const result = await userRequest<{ accounts: FgoAccount[]; onlineEnabled: boolean }>('/api/fgo/accounts');
+    if (!active) return;
+    fgoOnline.value = result.onlineEnabled;
     accounts.value = result.accounts;
     if (!selected.value || selected.value.expired) accountId.value = accounts.value.find(a => !a.expired)?.id ?? null;
   } catch (cause) { error.value = errorMessage(cause); }
   finally { loading.value = false; }
 }
 async function start() {
-  if (!confirming.value || !selected.value || submitting.value || running.value) return;
+  if (!fgoOnline.value || !confirming.value || !selected.value || submitting.value || running.value) return;
   submitting.value = true; confirming.value = false; error.value = '';
   try {
     const { job } = await userRequest<{ job: FgoSyncJob }>(path, {
@@ -75,12 +77,21 @@ onUnmounted(() => { active = false; globalThis.clearTimeout(timer); });
   <section class="surface data-section">
     <div class="section-heading">
       <h2>手动刷新</h2>
-      <p class="muted">
+      <p
+        v-if="!loading && !fgoOnline && !error"
+        class="muted"
+      >
+        管理员已关闭 FGO 在线功能。仍可查看任务历史、导入文件或备份御主档案。
+      </p>
+      <p
+        v-else
+        class="muted"
+      >
         在线登录会更新御主快照，可能使游戏掉线。默认查询近 90 天有活动且明细未齐的卡池，含已结束的卡池，跳过友情池。
       </p>
     </div>
     <div
-      v-if="accounts.length"
+      v-if="fgoOnline && accounts.length"
       class="sync-form"
     >
       <label>B 站账号
@@ -108,7 +119,7 @@ onUnmounted(() => { active = false; globalThis.clearTimeout(timer); });
       </NButton>
     </div>
     <p
-      v-if="!loading && !selected"
+      v-if="fgoOnline && !loading && !selected"
       class="field-hint"
     >
       请前往 <RouterLink to="/fgo/accounts">
@@ -116,7 +127,7 @@ onUnmounted(() => { active = false; globalThis.clearTimeout(timer); });
       </RouterLink> 添加或更新 B 站授权。
     </p>
     <details
-      v-if="selected"
+      v-if="fgoOnline && selected"
       :open="!!suggested"
       class="advanced"
     >

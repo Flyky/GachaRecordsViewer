@@ -1,6 +1,6 @@
 # Debian 部署指南：Docker 与原生 Node.js
 
-更新：2026-10-27。以下命令面向 Debian 12／13 的 Bash，使用有 sudo 权限的账号。两种方式择一即可；默认 SQLite，不需要独立数据库服务。
+适用于 0.2.0。以下命令面向 Debian 12／13 的 Bash，使用有 sudo 权限的账号。两种方式择一即可，默认 SQLite。已有部署请先看 [FGO 升级与迁移说明](r43-release.md)。
 
 本文提供部署步骤，目标服务器上的验证由你自行进行。已有验证仅作为参考，不代表你的服务器、域名和网络已经验收。配置字段详见 [配置参考](deployment.md)，更完整的容器恢复流程见 [运维手册](operations.md)。
 
@@ -9,7 +9,7 @@
 - 仅本机访问：使用 `http://127.0.0.1:3000`；远程服务器可通过 SSH 转发 `ssh -L 3000:127.0.0.1:3000 用户@服务器` 后在自己电脑打开这个地址。
 - 对外访问：建议域名加 HTTPS，示例为 `https://gacha.example.com`，替换为自己的域名。
 - 配置中的 `server.public_url` 应填写实际完整地址，包括协议、主机、端口及子路径，例如 `https://xxx.com/gacha/`。首次启动可用 PUBLIC_URL 设置初始值，之后修改 config.toml；前端无需按路径重新构建。
-- 使用包含本轮部署文件的提交。**本地提交不会自动出现在 GitHub**：如果远端分支还没有 Dockerfile、Compose 和 deploy 目录，先同步所需提交，或将这份源码上传到服务器。不要上传 Windows 的 node_modules、真实记录、配置或密钥作为源码。
+- 从仓库获取源码，使用 `git rev-parse --short HEAD` 记录当前提交。不要上传 Windows 的 node_modules、真实记录、配置或密钥作为源码。
 
 ## 方案 A：Docker Compose
 
@@ -189,6 +189,18 @@ sudo -H -u gacha env "PATH=/opt/gacha-node/bin:$PATH" sh -c 'cd /opt/gacha-viewe
 
 源码、缓存和运行数据分开便于维护。数据目录不要求为空；缺少配置时按默认配置启动，缺少配置字段时自动补齐，不再校验旧部署标记。
 
+### 直接通过 pnpm 运行
+
+如果已经安装 Node.js 24 与指定的 pnpm，可在自己的源码目录以普通用户运行。使用这种方式可跳过 systemd 配置。
+
+```bash
+pnpm install --frozen-lockfile
+pnpm build
+pnpm start
+```
+
+首次启动默认读写仓库根目录的 `data/config.toml`。已有部署若指定了 `GRV_DATA_DIR`，请继续沿用。停止后编辑配置并再次运行 `pnpm start`。部署在域名子路径时，按下文配置 `server.public_url` 和 Nginx。升级前备份实际数据目录，不要让两个进程同时运行。
+
 ### B3. 配置环境与 systemd
 
 ```bash
@@ -336,14 +348,20 @@ sudo systemctl reload caddy
 
 数据库结构迁移不等于旧项目 JSON 迁移，后者明确不做。UIGF 用于记录交换，不包含账号和授权。生产数据卷、配置及主密钥应另行安全保管。
 
-### 你可以按此顺序自行验证
+### FGO 国服初始化
+
+在管理页面「资源数据 → FGO 国服」分别刷新物品字典和历史卡池。服务器不能直连 Atlas Academy 时，可以[手动导入资源](r33-fgo-resources.md)。管理页「功能控制」中的 FGO 在线功能默认开启，仅使用文件时可关闭。普通账号从 `/fgo/data` 导入登录 JSON 或御主备份，从 `/fgo/accounts` 管理 B 站授权。子路径部署示例为 `/gacha/fgo/data`。
+
+请使用单个应用实例。文件导入不需要扫码，登录 JSON 上限 32 MiB，备份和履历上限 50 MiB。手动刷新可能使游戏掉线。升级、出站域名及离线验证见 [0.2.0 说明](r43-release.md)。
+
+### 部署验证
 
 ```bash
 curl -f http://127.0.0.1:3000/api/health
 curl -f http://127.0.0.1:3000/api/ready
 ```
 
-接着在浏览器检查：管理员创建普通用户 → 初始密码登录 → 导入 UIGF → 查询／统计／导出 → 米游社授权与刷新 → 重启后账号、记录和授权仍在。ready 只检查数据库，不代表米游社可访问；Token 默认不显示明文，只有本人主动查看才读取。
+核对 health 的 version 和管理页版本。ready 只检查数据库。普通账号可先导入原神 UIGF 和 FGO 登录 JSON，分别验证游戏切换、查询、导出及重启后的数据保留。在线授权和手动刷新按需单独验证。
 
 常见问题：
 
@@ -352,11 +370,14 @@ curl -f http://127.0.0.1:3000/api/ready
 | 登录后无会话／Origin 错误 | config.toml 中 server.public_url 是否与实际协议／域名／端口／路径一致，是否仍从 HTTP 地址访问 |
 | 原生服务找不到 node／pnpm | B1 的 /opt/gacha-node 链接与服务 ExecStart／PATH 是否一致 |
 | 旧版本报 DATABASE_STATE_MISSING | 更新到简化配置版本后，修改 config.toml 的 driver 与 url 即可初始化空 PostgreSQL 库 |
-| KEY_MISMATCH | 目标库存在加密凭证，应使用原密钥；无加密凭证时已允许自动更新密钥绑定并保留账号、记录 |
+| KEY_MISMATCH | 检查米游社凭证、B 站授权及加密订单，恢复与数据库配套的 config.toml。无加密数据时会自动更新密钥绑定并保留账号、记录 |
+| FGO 无法新增授权或刷新 | 检查「功能控制」中的 FGO 在线开关。核对授权有效期、区服和[所需出站域名](r43-release.md) |
+| FGO 只有卡池次数 | 登录文件只包含累计数据。另行导入履历或确认掉线风险后手动刷新 |
+| FGO 文件上传返回 413 | 检查文件大小、筛选展开后的大小及各层反向代理请求体上限 |
 | 原生模块加载失败 | 是否使用 Node 24、是否误复制其他平台 node_modules；重新在 Debian 安装并构建 |
 | 数据库不通 | 驱动选择、URL 编码、PostgreSQL 服务／权限／连接规则是否正确 |
 | Docker Hub／npm 下载失败 | 服务器能否访问官方源，Docker 与当前 shell 的代理是否配置正确 |
-| 管理员字典／历史卡池刷新失败 | 在[资源数据](r30-admin.md)中保存可用代理前缀，GitHub 直连失败后点击「是」使用代理。字典也可切换到 API。也可展开卡片「手动导入数据」，粘贴或上传，见 [操作说明](r25-manual-public-data.md) |
+| 原神字典／历史卡池刷新失败 | 在[资源数据](r30-admin.md)中保存可用代理前缀，GitHub 直连失败后点击「是」使用代理。字典也可切换到 API。也可展开卡片「手动导入数据」，粘贴或上传，见 [操作说明](r25-manual-public-data.md) |
 | 版本更新后新物品字典尚未收录 | 更新至 R27 后可先保存原始记录／卡池，等待字典解析；完整 UIGF 导出前可先下载可恢复的原始备份。本次有 0003 自动迁移，见 [升级说明](r27-dictionary-decoupling.md) |
 | 米游社要求验证／授权过期 | 在官方 App 正常处理，再更新授权；已有历史保留 |
 | 2026 年 11 月起扫码确认后失败／多个米游社功能失效 | 更新至 R28 并重新构建、重启，在账号页执行「重新校验」；有效 SToken 可换取 V2 凭证，见 [适配说明](r28-miyoushe-v2.md)，不要删除数据库或更换加密密钥 |

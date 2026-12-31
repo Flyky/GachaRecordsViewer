@@ -2,66 +2,81 @@
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue';
 import { NButton, NSwitch } from 'naive-ui';
 import type { FeatureSettings } from '@gacha/contracts';
-import { adminSession, errorMessage, getAdminFeatures, setGenshinTopup } from '../auth.js';
-const settings = shallowRef<FeatureSettings | null>(null), busy = ref(false), error = ref(''), notice = ref('');
+import { adminSession, errorMessage, getAdminFeatures, setAdminFeature } from '../auth.js';
+
+const features = [
+  { key: 'genshinTopup', path: 'genshin-topup', name: '原神充值',
+    hint: '关闭后隐藏米游社功能页的充值卡片，禁止加载商品、核对信息和新下单。已创建的官方订单不受影响。' },
+  { key: 'fgoOnline', path: 'fgo-online', name: 'FGO 在线功能',
+    hint: '控制 B 站扫码授权和手动刷新。关闭后已开始的刷新可继续完成。用户仍可解绑、查看本地档案、导入和导出文件。' },
+] as const;
+const settings = shallowRef<FeatureSettings | null>(null), busy = ref(''), error = ref(''), notice = ref('');
 let active = true;
 onUnmounted(() => { active = false; });
-async function load(change = false) {
-  if (busy.value) return; const session = adminSession.value; busy.value = true; error.value = ''; notice.value = '';
+async function load(feature?: typeof features[number]) {
+  if (busy.value) return;
+  const session = adminSession.value;
+  busy.value = feature?.key ?? 'read'; error.value = ''; notice.value = '';
   try {
-    const result = change && settings.value ? await setGenshinTopup(!settings.value.genshinTopup) : await getAdminFeatures();
+    const result = feature && settings.value ? await setAdminFeature(feature.path, !settings.value[feature.key]) : await getAdminFeatures();
     if (!active || !session || session.csrfToken !== adminSession.value?.csrfToken) return;
     settings.value = result;
-    if (change) notice.value = result.genshinTopup ? '原神充值已开启，用户重新进入或刷新米游社功能页后显示。' : '原神充值已关闭，充值卡片隐藏并阻止新的充值流程。';
+    if (feature) notice.value = feature.name + (result[feature.key] ? '已开启' : '已关闭') + '，用户刷新页面后可看到变化。';
   } catch (cause) { if (active && session?.csrfToken === adminSession.value?.csrfToken) error.value = errorMessage(cause); }
-  finally { if (active) busy.value = false; }
+  finally { if (active) busy.value = ''; }
 }
 onMounted(() => { void load(); });
 </script>
+
 <template>
   <section class="surface dictionary-settings">
-    <div class="list-heading">
-      <h2>原神充值</h2>
-      <NSwitch
-        v-if="settings"
-        :value="settings.genshinTopup"
-        :loading="busy"
-        :disabled="busy"
-        aria-label="原神充值"
-        @update:value="load(true)"
-      >
-        <template #checked>
-          已开启
-        </template>
-        <template #unchecked>
-          已关闭
-        </template>
-      </NSwitch>
-      <NButton
-        v-else
-        :loading="busy"
-        :disabled="busy"
-        @click="load()"
-      >
-        读取功能设置
-      </NButton>
-    </div>
-    <p class="field-hint">
-      控制米游社功能页是否显示原神充值卡片。关闭后也会禁止加载商品、核对信息和新下单；不会取消已创建的官方订单。设置重启后保留。
-    </p>
-    <p
-      v-if="settings?.updatedAt"
-      class="field-hint"
+    <NButton
+      v-if="!settings"
+      :loading="!!busy"
+      :disabled="!!busy"
+      @click="load()"
     >
-      最近修改：{{ new Date(settings.updatedAt).toLocaleString() }}
-    </p>
+      读取功能设置
+    </NButton>
+    <template v-else>
+      <div
+        v-for="feature in features"
+        :key="feature.key"
+        class="feature"
+      >
+        <div class="list-heading">
+          <h2>{{ feature.name }}</h2>
+          <NSwitch
+            :value="settings[feature.key]"
+            :loading="busy === feature.key"
+            :disabled="!!busy"
+            :aria-label="feature.name"
+            @update:value="load(feature)"
+          >
+            <template #checked>
+              已开启
+            </template>
+            <template #unchecked>
+              已关闭
+            </template>
+          </NSwitch>
+        </div>
+        <p class="field-hint">
+          {{ feature.hint }}
+        </p>
+      </div>
+      <p class="field-hint">
+        设置重启后保留。<span v-if="settings.updatedAt">最近修改于 {{ new Date(settings.updatedAt).toLocaleString() }}</span>
+      </p>
+    </template>
     <p
       v-if="error"
       class="feedback error"
       role="alert"
     >
       {{ error }}
-    </p><p
+    </p>
+    <p
       v-if="notice"
       class="feedback success"
       role="status"
@@ -70,3 +85,7 @@ onMounted(() => { void load(); });
     </p>
   </section>
 </template>
+
+<style scoped>
+.feature + .feature { margin-top: 20px; padding-top: 20px; border-top: 1px solid #e3eae4; }
+</style>

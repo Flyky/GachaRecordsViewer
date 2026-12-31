@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router';
 import { NButton, NInput, NPagination, NSelect } from 'naive-ui';
 import { RECORD_PAGE_SIZES, type FgoRecordPool } from '@gacha/contracts';
 import { useFgoRecords } from '../useFgoRecords.js';
-import { fgoError, fgoLoading } from '../profiles.js';
+import { fgoError, fgoLoading, fgoOnline } from '../profiles.js';
 import { orderOptions } from '../records.js';
 import {
   cardName, cnTime, coverage, coverageNames, coverageSummary, emptyFilters,
@@ -208,7 +208,7 @@ watch(data, (result, previous) => {
             <p>累计 {{ fmt(selected.reported) }} 抽 · 已存 {{ fmt(selected.recorded) }} 条 · {{ coverageNames[coverage(selected)] }}{{ gap(selected) ? ' · 缺 ' + fmt(gap(selected)) + ' 条' : '' }}</p>
           </div>
           <RouterLink
-            v-if="gap(selected)"
+            v-if="fgoOnline && gap(selected)"
             :to="{ path: '/fgo/data', query: { poolId: selected.id } }"
           >
             前往补查 ↗
@@ -269,7 +269,7 @@ watch(data, (result, previous) => {
             v-if="!selected"
             to="/fgo/data"
           >
-            前往手动刷新 ↗
+            {{ fgoOnline ? '前往刷新或导入履历' : '前往导入履历' }} ↗
           </RouterLink>
         </template>
         <p v-else>
@@ -311,9 +311,9 @@ watch(data, (result, previous) => {
           v-if="!data.draws.length"
           class="hint"
         >
-          目前只有卡池次数。<RouterLink to="/fgo/data">
-            手动刷新
-          </RouterLink> 可获取游戏仍保留的逐抽明细。
+          目前只有卡池次数。可前往 <RouterLink to="/fgo/data">
+            数据管理
+          </RouterLink> {{ fgoOnline ? '手动刷新或导入召唤履历。' : '导入召唤履历。' }}
         </p>
         <div
           class="pool head"
@@ -351,7 +351,7 @@ watch(data, (result, previous) => {
               <small v-if="gap(pool)">缺 {{ fmt(gap(pool)) }} 条</small>
             </div>
             <RouterLink
-              v-if="!pool.recorded && gap(pool)"
+              v-if="fgoOnline && !pool.recorded && gap(pool)"
               :to="{ path: '/fgo/data', query: { poolId: pool.id } }"
             >
               补查 ↗
@@ -399,7 +399,7 @@ watch(data, (result, previous) => {
   >
     <h2>{{ profile ? '暂无召唤记录' : '暂无御主档案' }}</h2>
     <p class="muted">
-      手动刷新或导入登录 JSON 后，即可查看历史卡池和累计次数。
+      在数据管理中导入登录 JSON 或恢复备份后，即可查看历史卡池和累计次数。
     </p>
     <RouterLink
       class="outline-link"

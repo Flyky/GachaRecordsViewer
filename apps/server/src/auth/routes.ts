@@ -31,6 +31,7 @@ export interface AuthOptions {
   metadataCatalog?: MetadataCatalog;
   bannerSnapshot?: () => BannerSnapshot;
   genshinTopupEnabled?: () => boolean;
+  fgoOnlineEnabled?: () => boolean;
   development?: boolean;
   now?: () => number;
 }

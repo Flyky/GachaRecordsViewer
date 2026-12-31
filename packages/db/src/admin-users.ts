@@ -7,12 +7,16 @@ import { communityHistoryRepository } from './community-history.js';
 type SummaryRow = {
   id: string; username: string; created_at: string; is_initial_password: number;
   last_login_at: string | null; community_count: number | string;
+  fgo_account_count: number | string; fgo_profile_count: number | string;
 };
 const columns = sql`u.id, u.username, u.created_at, u.is_initial_password, u.last_login_at,
-  (SELECT count(*) FROM community_accounts a WHERE a.owner_id=u.id AND a.provider='cn') AS community_count`;
+  (SELECT count(*) FROM community_accounts a WHERE a.owner_id=u.id AND a.provider='cn') AS community_count,
+  (SELECT count(*) FROM fgo_accounts a WHERE a.owner_id=u.id) AS fgo_account_count,
+  (SELECT count(*) FROM fgo_profiles p WHERE p.owner_id=u.id) AS fgo_profile_count`;
 const summary = (row: SummaryRow): AdminUserSummary => ({
   id: row.id, username: row.username, createdAt: row.created_at, isInitialPassword: row.is_initial_password === 1,
   communityCount: Number(row.community_count), lastLoginAt: row.last_login_at,
+  fgoAccountCount: Number(row.fgo_account_count), fgoProfileCount: Number(row.fgo_profile_count),
 });
 
 // Pre-migration activity can only be recovered where the original task / import still exists.
@@ -45,6 +49,13 @@ export function adminUsersRepository(connection: DatabaseConnection) {
           (SELECT count(*) FROM gacha_records r WHERE r.owner_id=p.owner_id AND r.profile_id=p.id) AS total
         FROM game_profiles p LEFT JOIN community_accounts a ON a.owner_id=p.owner_id AND a.id=p.community_account_id AND a.provider='cn'
         WHERE p.owner_id=${owner} AND p.game='hk4e' ORDER BY p.uid, p.region`);
+      // Bilibili authorizations do not establish a persistent link to a master.
+      const masters = await tx.query<{
+        master_id: string; name: string; level: number | null; captured_at: string | null; total: number | string;
+      }>(sql`SELECT p.master_id,p.name,p.level,s.captured_at,
+          (SELECT count(*) FROM fgo_summons r WHERE r.owner_id=p.owner_id AND r.profile_id=p.id) AS total
+        FROM fgo_profiles p LEFT JOIN fgo_login_snapshots s ON s.owner_id=p.owner_id AND s.profile_id=p.id
+        WHERE p.owner_id=${owner} ORDER BY p.created_at,p.id`);
       let lastCheckinAt = row.last_checkin_at;
       if (!lastCheckinAt) {
         const history = await communityHistoryRepository(connection).list(owner).catch(() => []);
@@ -54,6 +65,9 @@ export function adminUsersRepository(connection: DatabaseConnection) {
         ...summary(row), communityCount: accounts.length, lastCheckinAt,
         lastRefreshAt: row.last_refresh_at ?? await previousRefresh(tx, owner),
         communityAccounts: accounts.map((a) => a.account_id),
+        fgoProfileCount: masters.length,
+        fgoProfiles: masters.map(p => ({ masterId: p.master_id, name: p.name, level: p.level,
+          capturedAt: p.captured_at, recordCount: Number(p.total) })),
         profiles: profiles.map((p) => ({ accountId: p.account_id, uid: p.uid, region: p.region, recordCount: Number(p.total) })),
       };
     },

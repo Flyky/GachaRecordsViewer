@@ -183,7 +183,7 @@ async function download() {
         v-else
         class="field-hint"
       >
-        暂无可导出的快照，请先手动刷新或导入登录 JSON。
+        暂无可导出的快照，请先导入登录 JSON 或恢复备份。
       </p>
       <p
         v-if="exportError"
