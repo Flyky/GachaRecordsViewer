@@ -112,6 +112,17 @@ export function prepareLogin(input: FgoLoginInput, friendPool?: (id: string) => 
 
 export const MAX_FGO_LOGIN_BYTES = 32 * 1024 * 1024;
 
+export type FgoServer = 'android' | 'ios';
+export interface FgoSyncJob {
+  id: string; mid: string; server: FgoServer; startedAt: string; finishedAt: string | null;
+  state: 'running' | 'success' | 'partial' | 'failed' | 'interrupted';
+  stage: 'version' | 'authorize' | 'login' | 'snapshot' | 'history';
+  profileId?: string; masterId?: string; updated?: boolean; poolId?: string;
+  total: number; checked: number; inserted: number; duplicates: number;
+  complete: number; skipped: number; incomplete: number; failedPools: string[];
+  reason?: 'authorization' | 'response' | 'network' | 'storage' | 'missingPool' | 'interrupted';
+}
+
 export interface FgoProfileSummary {
   id: string; masterId: string; name: string; friendCode: string | null; level: number | null;
   source: FgoLoginInput['source'] | null; capturedAt: string | null; poolCount: number; dataVersion: number;

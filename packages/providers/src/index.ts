@@ -2,6 +2,7 @@ export { MiyousheClient } from './miyoushe/client.js';
 export type { Credentials, GameRole, HistoryPage, WishRecord, WishPage, LinkedWishPage, QrState, QrTicket, Transport } from './miyoushe/client.js';
 export type { DeviceContext } from './miyoushe/protocol.js';
 export { biliQrClient, type BiliQrClient, type BiliPoll } from './bilibili.js';
+export { fgoGameClient, FgoGameError, type FgoGameClient } from './fgo.js';
 export { createDevice } from './miyoushe/protocol.js';
 export { parseCredentials } from './miyoushe/credentials.js';
 export type { ManualCredentials } from './miyoushe/credentials.js';

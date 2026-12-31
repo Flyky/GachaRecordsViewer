@@ -131,6 +131,8 @@ export function errorMessage(error: unknown) {
     FGO_ACCOUNT_MISMATCH: '扫码账号与原账号不同，原授权保持不变。',
     FGO_ACCOUNT_CHANGED: '原授权已变更，请重新读取账号列表。',
     FGO_AUTH_EXPIRED: '访问凭证已过期，请重新授权。',
+    FGO_SYNC_BUSY: '已有刷新任务正在进行，请稍后重新读取状态。',
+    FGO_CONFIRM_REQUIRED: '请先确认游戏掉线风险。',
     FGO_QR_GONE: '授权会话已结束，请重新生成二维码。',
     FGO_QR_BUSY: '授权正在处理，请稍后重试。',
     FGO_QR_CREATE_FAILED: '申请二维码失败，请检查服务器与 B 站的网络连接，稍后重试。',

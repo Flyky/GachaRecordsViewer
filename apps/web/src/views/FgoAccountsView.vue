@@ -102,7 +102,7 @@ onUnmounted(() => { active = false; clear(); });
     </p>
     <h1>FGO 账号</h1>
     <p class="muted">
-      管理 B 站账号授权。授权只用于后续手动刷新，扫码和查看本页不会登录游戏。
+      管理 B 站账号授权。扫码和查看本页不会登录游戏。
     </p>
   </section>
   <section class="surface data-section">
@@ -117,7 +117,9 @@ onUnmounted(() => { active = false; clear(); });
       </NButton>
     </div>
     <p class="field-hint">
-      B 站 UID 和御主 ID 分开管理。当前版本仅保存授权，暂未开放游戏内数据刷新。
+      B 站 UID 和御主 ID 分开管理。授权后可在 <RouterLink to="/fgo/data">
+        数据管理
+      </RouterLink> 中手动刷新。
     </p>
     <p
       v-if="error"

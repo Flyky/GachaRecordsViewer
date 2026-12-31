@@ -95,7 +95,7 @@ it('isolates QR sessions, requires explicit save, persists only encrypted creden
     miyoushe.destroy();
     const reopened = fgoAccounts(auth, client);
     try {
-      expect(await reopened.forRefresh(user.id, id)).toEqual({ mid, accessToken: secret });
+      expect(await reopened.forRefresh(user.id, id)).toEqual({ mid, accessToken: secret, revision: expect.any(String) });
       await expect(bindInstallation(connection, { ...installation, keyFingerprint: 'other' })).rejects.toMatchObject({ code: 'KEY_MISMATCH' });
       const mismatch = await start({ accountId: id });
       mid = '502'; time += 2200;

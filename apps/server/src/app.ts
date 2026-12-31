@@ -23,7 +23,8 @@ import type { TopupOptions } from './community/topup.js';
 import { featureService, registerFeatures } from './features.js';
 import { registerFgoLogin } from './fgo-login.js';
 import { registerFgoAccounts } from './fgo-accounts.js';
-import type { BiliQrClient } from '@gacha/providers';
+import { registerFgoSync } from './fgo-sync.js';
+import type { BiliQrClient, FgoGameClient } from '@gacha/providers';
 import { fgoResourceService, registerFgoResources, type FgoResourceOptions } from './fgo-resources.js';
 import { dataSourceService, registerDataSources } from './public-data.js';
 
@@ -39,6 +40,7 @@ interface AppOptions {
   banners?: BannerOptions;
   fgoResources?: FgoResourceOptions;
   fgoQr?: BiliQrClient;
+  fgoSync?: FgoGameClient;
   wishLink?: WishLinkOptions;
 }
 
@@ -110,7 +112,8 @@ export async function buildApp(options: AppOptions = {}) {
       const fgo = await fgoResourceService(options.auth.connection, options.fgoResources);
       registerFgoResources(site, fgo);
       registerFgoLogin(site, auth, fgo);
-      registerFgoAccounts(site, auth, options.fgoQr);
+      const accounts = registerFgoAccounts(site, auth, options.fgoQr);
+      registerFgoSync(site, auth, accounts, fgo, options.fgoSync);
       registerFeatures(site, features);
       registerDataSources(site, dataSources);
       registerUigf(site, auth);

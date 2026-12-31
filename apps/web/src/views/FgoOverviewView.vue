@@ -221,13 +221,13 @@ function identified(count: number) {
     <GameIcon game="fgo" />
     <h2>暂无御主档案</h2>
     <p class="muted">
-      导入国服登录 JSON，查看御主资料、资源和召唤次数。
+      手动刷新或导入国服登录 JSON，查看御主资料、资源和召唤次数。
     </p>
     <RouterLink
       class="outline-link"
       to="/fgo/data"
     >
-      导入登录 JSON
+      前往数据管理
     </RouterLink>
   </section>
 </template>

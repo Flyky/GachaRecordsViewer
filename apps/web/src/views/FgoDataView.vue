@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef } from 'vue';
 import { NButton } from 'naive-ui';
+import FgoSync from '../components/FgoSync.vue';
 import { decodeFgoLogin, fgoLoginDocument, MAX_FGO_LOGIN_BYTES, type FgoImportResult } from '@gacha/contracts';
 import { errorMessage, userRequest } from '../auth.js';
 import { fgo, fgoFriendPools, refreshFgoProfiles } from '../profiles.js';
@@ -71,10 +72,11 @@ async function download() {
     </p>
     <h1>数据管理</h1>
     <p class="muted">
-      离线处理登录数据，不会登录游戏或影响当前游戏会话。
+      在线刷新需要单独确认。导入、导出登录 JSON 不会登录游戏。
     </p>
   </section>
   <div class="data-stack">
+    <FgoSync />
     <section class="surface data-section">
       <div class="section-heading">
         <h2>导入登录 JSON</h2>
@@ -181,7 +183,7 @@ async function download() {
         v-else
         class="field-hint"
       >
-        暂无可导出的快照，请先导入登录 JSON。
+        暂无可导出的快照，请先手动刷新或导入登录 JSON。
       </p>
       <p
         v-if="exportError"

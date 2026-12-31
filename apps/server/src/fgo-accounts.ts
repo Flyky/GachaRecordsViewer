@@ -47,12 +47,16 @@ export function fgoAccounts(auth: AuthOptions, client: BiliQrClient = biliQrClie
 
   return {
     list: async (owner: string) => (await repo.list(owner)).map(account),
-    // Internal only. A later, explicit game refresh can use this after showing the logout warning.
+    // Internal only, after explicit confirmation of the logout warning.
     async forRefresh(owner: string, id: string) {
       const row = await get(owner, id);
       if (expired(row.expires_at)) throw new ApiError(409, 'FGO_AUTH_EXPIRED');
       const value = vault.open<{ accessToken: string }>(row.encrypted_value, owner, row.mid, row.revision);
-      return { mid: row.mid, accessToken: value.accessToken };
+      return { mid: row.mid, accessToken: value.accessToken, revision: row.revision };
+    },
+    async isCurrent(owner: string, id: string, revision: string) {
+      const row = await repo.get(owner, id);
+      return row?.revision === revision && !expired(row.expires_at);
     },
     async remove(owner: string, id: string) {
       if (!await repo.remove(owner, id)) throw new ApiError(404, 'FGO_ACCOUNT_MISSING');
@@ -169,4 +173,5 @@ export function registerFgoAccounts(app: FastifyInstance, auth: AuthOptions, cli
   app.post<Params>(base + '/:id/remove', empty, async (request, reply) => {
     await service.remove(subject(request).owner, request.params.id); return reply.code(204).send();
   });
+  return service;
 }
