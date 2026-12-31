@@ -3,7 +3,8 @@ import type { fgoRepository } from '@gacha/db';
 import { isFgoServant } from './fgo-catalog.js';
 import { pickupMetadata } from './fgo-pickup.js';
 
-type Archive = Awaited<ReturnType<ReturnType<typeof fgoRepository>['records']>>;
+type Stored = Awaited<ReturnType<ReturnType<typeof fgoRepository>['records']>>;
+type Archive = { counts: Omit<Stored['counts'][number], 'ten_num'>[]; draws: Omit<Stored['draws'][number], 'item_type'>[] };
 const natural = new Intl.Collator('en', { numeric: true });
 
 export function fgoRecords(archive: Archive, resources: Parameters<typeof pickupMetadata>[0],

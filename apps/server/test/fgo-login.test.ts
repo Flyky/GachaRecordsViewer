@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { decodeFgoLogin, fgoLoginDocument } from '@gacha/contracts';
+import { decodeFgoArchive, decodeFgoHistory, decodeFgoLogin, fgoLoginDocument } from '@gacha/contracts';
 import { fgoRepository } from '@gacha/db';
 import { temporaryDirectory } from '../../../packages/db/test/helpers.js';
 import { buildApp } from '../src/app.js';
@@ -20,6 +20,22 @@ const capture = (time = 1700000200, userId = master) => ({
     },
     updated: { user: [{ authKey: secret, secretKey: secret }], userGacha: [{ gachaId: '19', num: 30 }] },
   },
+});
+
+const draw = { gachaId: '5004541', objectId: '101', createdAt: 1700000100, userId: '9', num: 2, idx: 15 };
+it('projects history files before upload and checks ownership, conflicts and unindexed multiplicity', () => {
+  const unindexed = { ...draw, idx: undefined, userId: undefined, num: 1, auth: secret };
+  const parsed = decodeFgoHistory({ cache: { replaced: { userGachaDrawHistory: [draw, { ...draw, gachaId: 1 }] },
+    updated: { userGachaDrawHistory: [unindexed, unindexed, { ...draw, gachaId: 25 }] } }, sign: secret }, '9', id => id === '25');
+  expect(parsed.unidentified).toBe(true);
+  expect(parsed.history.draws.map(d => d.historyId)).toEqual([
+    '1700000100:idx:15', '1700000100:idx:15', '1700000100:101:occ:1', '1700000100:101:occ:2',
+  ]);
+  expect(JSON.stringify(parsed)).not.toContain(secret);
+  expect(() => decodeFgoHistory([draw, { ...draw, userId: '42' }], '9')).toThrow('FGO_MASTER_MISMATCH');
+  expect(() => decodeFgoHistory({ masterId: '42', userGachaDrawHistory: [unindexed] }, '9')).toThrow('FGO_MASTER_MISMATCH');
+  expect(() => decodeFgoHistory([draw, { ...draw, objectId: 102 }], '9')).toThrow('FGO_DRAW_CONFLICT');
+  expect(() => decodeFgoHistory(capture(), '9')).toThrow();
 });
 
 it('projects a reusable CN login response before upload, excluding secrets and friendship summons', () => {
@@ -148,7 +164,50 @@ it('merges only the signed-in user’s FGO data, backfills absent pools and expo
     expect(exported.counts.size).toBe(1);
     expect(exported.cache.replaced.userSvt?.[0]?.skillLv1).toBe('8');
     expect((await save(result.json(), b)).json().id).not.toBe(id);
-    expect((await save(capture(1700000300, '9'))).json().id).not.toBe(id);
+    const second = (await save(capture(1700000300, '9'))).json().id as string;
+    expect(second).not.toBe(id);
     expect((await app.inject({ url: url + 'profiles', headers: a })).json().profiles).toHaveLength(2);
+
+    const earlier = capture(1700000200, '9');
+    earlier.cache.replaced.userGacha = [{ gachaId: '9000', num: '14' }];
+    await save(earlier);
+    const endpoint = url + 'profiles/' + second;
+    const history = decodeFgoHistory([draw], '9').history;
+    const upload = (headers: typeof a, payload: object) =>
+      app.inject({ method: 'POST', url: endpoint + '/history/import', headers, payload });
+    expect((await upload(b, history)).statusCode).toBe(404);
+    expect((await upload(a, { ...history, masterId: master })).statusCode).toBe(400);
+    expect((await upload(a, history)).json()).toMatchObject({ inserted: 2, duplicates: 0 });
+    expect((await upload(a, history)).json()).toMatchObject({ inserted: 0, duplicates: 2 });
+    expect((await app.inject({ url: endpoint + '/archive', headers: b })).statusCode).toBe(404);
+    const backup = await app.inject({ url: endpoint + '/archive', headers: a });
+    expect(backup.headers['cache-control']).toBe('no-store');
+    expect(backup.body).not.toContain(secret);
+    const { archive } = decodeFgoArchive(backup.json());
+    expect(archive.counts).toHaveLength(2);
+    expect(archive.counts.find(c => c.gachaId === '9000')).toMatchObject({ observedAt: new Date(1700000200000).toISOString() });
+    expect(archive.draws).toHaveLength(2);
+    const restore = (payload: object) => app.inject({ method: 'POST', url: url + 'archive/restore', headers: b, payload });
+    expect((await restore({ ...archive, version: 2 })).statusCode).toBe(400);
+    expect((await restore({ ...archive, counts: [] })).statusCode).toBe(400);
+    const restored = (await restore(archive)).json();
+    expect(restored).toMatchObject({ updated: true, addedPools: 2, inserted: 2 });
+    expect(restored.id).not.toBe(second);
+    expect((await restore(archive)).json()).toMatchObject({ updated: false, addedPools: 0, inserted: 0, duplicates: 2 });
+    const readBack = async () => (await app.inject({ url: url + 'profiles/' + restored.id + '/archive', headers: b })).json();
+    const before = await readBack();
+    expect(before.draws).toEqual(expect.arrayContaining(archive.draws));
+    expect(before.counts).toEqual(expect.arrayContaining(archive.counts));
+    const newer = capture(1700000400, '9');
+    newer.cache.replaced.userGacha = [{ gachaId: '5004541', num: '522' }];
+    await save(newer);
+    const next = (await app.inject({ url: endpoint + '/archive', headers: a })).json();
+    next.draws[0].itemId = '102';
+    expect((await restore(next)).statusCode).toBe(409);
+    expect(await readBack()).toEqual(before);
+    next.draws[0].itemId = '101';
+    expect((await restore(next)).json()).toMatchObject({ updated: true, updatedPools: 1, inserted: 0 });
+    expect((await restore(archive)).json()).toMatchObject({ updated: false, updatedPools: 0 });
+    expect((await readBack()).counts).toContainEqual(expect.objectContaining({ num: 522 }));
   } finally { await app.close(); deployment.credentialKey.fill(0); await dir.cleanup(); }
 });

@@ -1,9 +1,21 @@
 import { expect, it } from 'vitest';
 import type { FgoRecordPool, FgoRecords } from '@gacha/contracts';
 import { coverage, coverageSummary, emptyFilters, filterDraws, indexRecords } from '../src/fgoRecords.js';
+import { fgoCsv } from '../src/fgo-export.js';
 
 const pool = (id: string, reported: number | null, recorded: number): FgoRecordPool => ({
   id, reported, recorded, name: null, openedAt: null, closedAt: null, observedAt: null,
+});
+
+it('exports only actual draws with CN time and escapes CSV cells from the dictionary', () => {
+  const csv = fgoCsv('9007199254740993007', {
+    pools: [{ ...pool('42', 521, 1), name: '=SUM(1,2)' }],
+    cards: [{ id: '101', name: '从者,"甲"', rarity: 5, kind: 'servant' }],
+    draws: [{ gachaId: '42', itemId: '101', drawnAt: '2026-12-31T16:00:00Z', source: 'online' }],
+  });
+  expect(csv.startsWith('\uFEFF')).toBe(true);
+  expect(csv.split('\r\n')).toHaveLength(3);
+  expect(csv).toContain(`"9007199254740993007","2027-01-01 00:00:00","42","'=SUM(1,2)","101","从者,""甲""","从者","5","在线刷新"`);
 });
 
 it('compares pools separately without cancelling missing records against excess or uncounted rows', () => {

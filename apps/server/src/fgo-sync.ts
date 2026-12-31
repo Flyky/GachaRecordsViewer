@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { decodeFgoLogin, fgoInteger, isFgoFriendPool, type FgoServer, type FgoSyncJob } from '@gacha/contracts';
-import { fgoRepository, snapshotRepository, type FgoSummonInput } from '@gacha/db';
+import { decodeFgoLogin, parseFgoSummons, isFgoFriendPool, type FgoServer, type FgoSyncJob } from '@gacha/contracts';
+import { fgoRepository, snapshotRepository } from '@gacha/db';
 import { fgoGameClient, FgoGameError, type FgoGameClient } from '@gacha/providers';
 import type { FastifyInstance } from 'fastify';
 import type { AuthOptions } from './auth/routes.js';
@@ -15,30 +15,8 @@ const key = (owner: string) => 'fgo-sync:' + owner;
 const windowSeconds = 90 * 86400;
 
 export function parseSummons(rows: unknown[], masterId: string, gachaId: string, captured: number) {
-  const values = new Map<string, FgoSummonInput>(), offsets = new Map<string, number>();
-  for (const value of rows) {
-    const row = value as Record<string, unknown>;
-    if (!row || String(row.gachaId) !== gachaId || (row.userId != null && String(row.userId) !== masterId)) {
-      throw new FgoGameError('response');
-    }
-    const seconds = fgoInteger(row.createdAt ?? row.drawAt), item = fgoInteger(row.objectId ?? row.svtId);
-    const copies = fgoInteger(row.num ?? 1);
-    if (!item || seconds < 1400000000 || seconds > captured + 300 || copies < 1 || copies > 100) throw new FgoGameError('response');
-    // The server can return several identical cards at the same second. Prefer
-    // its index. Without an index, preserve multiplicity per timestamp and item.
-    const group = seconds + ':' + item;
-    const historyId = row.idx == null ? group + ':occ:' + (offsets.get(group) ?? 0) : seconds + ':idx:' + fgoInteger(row.idx);
-    offsets.set(group, (offsets.get(group) ?? 0) + 1);
-    for (let slot = 0; slot < copies; slot++) {
-      const id = historyId + '/' + slot;
-      const previous = values.get(id);
-      if (previous && previous.itemId !== String(item)) throw new FgoGameError('response');
-      values.set(id, { gachaId, historyId, slot, drawnAt: new Date(seconds * 1000).toISOString(),
-        itemId: String(item), itemType: 'card', source: 'online' });
-      if (values.size > 50000) throw new FgoGameError('response');
-    }
-  }
-  return [...values.values()];
+  try { return parseFgoSummons(rows, masterId, gachaId, captured); }
+  catch { throw new FgoGameError('response'); }
 }
 
 export function registerFgoSync(app: FastifyInstance, auth: AuthOptions, accounts: Accounts, resources: Resources,

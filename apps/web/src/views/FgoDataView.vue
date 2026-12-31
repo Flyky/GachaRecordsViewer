@@ -2,6 +2,8 @@
 import { computed, onUnmounted, ref, shallowRef } from 'vue';
 import { NButton } from 'naive-ui';
 import FgoSync from '../components/FgoSync.vue';
+import FgoArchive from '../components/FgoArchive.vue';
+import { downloadFgo } from '../fgo-export.js';
 import { decodeFgoLogin, fgoLoginDocument, MAX_FGO_LOGIN_BYTES, type FgoImportResult } from '@gacha/contracts';
 import { errorMessage, userRequest } from '../auth.js';
 import { fgo, fgoFriendPools, refreshFgoProfiles } from '../profiles.js';
@@ -55,11 +57,8 @@ async function download() {
   try {
     const data = await userRequest<unknown>(`/api/fgo/profiles/${encodeURIComponent(selected.id)}/login`, undefined, 90000);
     if (!active || selected.id !== profile.value?.id) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    const link = document.createElement('a');
-    link.href = url; link.download = `fgo-cn-login-${selected.masterId}-${Date.parse(selected.capturedAt)}.json`;
-    document.body.append(link); link.click(); link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadFgo(`fgo-cn-login-${selected.masterId}-${Date.parse(selected.capturedAt)}.json`,
+      new Blob([JSON.stringify(data)], { type: 'application/json' }));
   } catch (cause) { exportError.value = errorMessage(cause); }
   finally { busy.value = ''; }
 }
@@ -72,11 +71,12 @@ async function download() {
     </p>
     <h1>数据管理</h1>
     <p class="muted">
-      在线刷新需要单独确认。导入、导出登录 JSON 不会登录游戏。
+      在线刷新需要单独确认。文件导入、导出与备份恢复均不会登录游戏。
     </p>
   </section>
   <div class="data-stack">
     <FgoSync />
+    <FgoArchive />
     <section class="surface data-section">
       <div class="section-heading">
         <h2>导入登录 JSON</h2>

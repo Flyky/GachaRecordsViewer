@@ -15,7 +15,7 @@
 
 侧栏选择御主，确认「导出登录 JSON」一栏的御主与采集时间，点击同名按钮。下载的是最近一次有效登录的分析快照，保留登录成功标记、服务器时间、御主、从者和图鉴、技能、库存、纹章、任务与本次登录的卡池数据等选定字段。
 
-导出不包含会话密钥、真实渠道账号标识、设备信息、原始签名或请求头，也不包含从其他旧文件补入的卡池、逐抽履历。文件仍含好友码和游戏内个人信息，请勿公开分享。完整档案备份安排在 R42。
+导出不包含会话密钥、真实渠道账号标识、设备信息、原始签名或请求头，也不包含从其他旧文件补入的卡池、逐抽履历。文件仍含好友码和游戏内个人信息，请勿公开分享。迁移完整档案请使用 [R42 御主备份](r42-fgo-archive.md)。
 
 在 Chaldea 中选择[抓包数据导入](https://docs.chaldea.center/zh/guide/import_https/)，从文件读取导出的 JSON。如需选择服务器，请选国服。导出根据其[导入入口](https://github.com/chaldea-center/chaldea/blob/main/lib/app/modules/import_data/import_https_page.dart)和[登录响应解析](https://github.com/chaldea-center/chaldea/blob/main/lib/models/gamedata/mst_data.dart)保留结构。渠道标识置空，遇到国服公开域名时只保留区服提示，省略原脚本内容。本轮未在 Chaldea 客户端实测，不能保证每个分析模块都能读取所需字段。
 

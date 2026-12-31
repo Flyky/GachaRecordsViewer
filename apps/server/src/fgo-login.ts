@@ -3,6 +3,7 @@ import { fgoRepository } from '@gacha/db';
 import type { FastifyInstance } from 'fastify';
 import type { AuthOptions } from './auth/routes.js';
 import { ApiError } from './auth/security.js';
+import { registerFgoArchive } from './fgo-archive.js';
 import { fgoOverview } from './fgo-overview.js';
 import { fgoRecords } from './fgo-records.js';
 import { fgoServants } from './fgo-servants.js';
@@ -11,6 +12,7 @@ import type { fgoResourceService } from './fgo-resources.js';
 export function registerFgoLogin(app: FastifyInstance, auth: AuthOptions, resources: Awaited<ReturnType<typeof fgoResourceService>>) {
   const friendPool = (id: string) => resources.banners.get(id)?.type === 'friendPoint';
   const repo = fgoRepository(auth.connection, friendPool);
+  registerFgoArchive(app, repo, friendPool, auth.now ?? Date.now);
   app.get('/api/fgo/profiles', { onRequest: app.authenticateUser }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     return { profiles: await repo.summaries(request.principal!.user!.id), friendPoolIds: resources.banners.idsWhere(pool => pool.type === 'friendPoint') };
