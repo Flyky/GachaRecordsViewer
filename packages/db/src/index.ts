@@ -17,5 +17,6 @@ export { autoCheckinRepository } from './auto-checkin.js';
 export { communityHistoryRepository, COMMUNITY_HISTORY_LIMIT } from './community-history.js';
 export { adminUsersRepository } from './admin-users.js';
 export { fgoRepository } from './fgo.js';
+export { fgoAccountRepository, type StoredFgoAccount } from './fgo-accounts.js';
 export type { FgoProfileRow, FgoSummonInput } from './fgo.js';
 export type { FgoLoginInput } from '@gacha/contracts';

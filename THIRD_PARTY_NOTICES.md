@@ -1,5 +1,9 @@
 # Third-party references
 
+## Bilibili QR authorization for FGO CN
+
+The optional account authorization flow uses Bilibili Passport. Protocol references include the [community QR documentation](https://github.com/bilibili-plugins/bilibili-api-collect/blob/master/docs/login/login_action/QR.md), [TV request parameters](https://github.com/cibimo/bilibiliLogin/blob/main/firstLogin.py), and [FGO CN login integration](https://github.com/AkatuRegumi/fgo-cn-toplogin-extractor). These projects do not provide or receive user credentials.
+
 ## Atlas Academy FGO CN data
 
 The administrator can retrieve public CN data from the [Atlas Academy API](https://api.atlasacademy.io/docs) using the [CN static exports](https://api.atlasacademy.io/export/CN/). The application stores selected card and summon metadata locally. No upstream data files or artwork are bundled.

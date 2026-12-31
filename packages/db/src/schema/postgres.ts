@@ -123,3 +123,10 @@ export const fgoSummons = pgTable('fgo_summons', {
   index('fgo_summons_gacha_time_idx').on(t.ownerId, t.profileId, t.gachaId, t.drawnAt),
   check('fgo_slot_valid', sql`${t.slot} >= 0`),
   check('fgo_summon_source_valid', sql`${t.source} IN ('file', 'online')`)]);
+
+export const fgoAccounts = pgTable('fgo_accounts', {
+  id: text('id').primaryKey(), ownerId: text('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  mid: text('mid').notNull(), revision: text('revision').notNull(), encryptedValue: text('encrypted_value').notNull(),
+  authorizedAt: text('authorized_at').notNull(), expiresAt: text('expires_at'),
+}, (t) => [unique('fgo_accounts_owner_mid_unique').on(t.ownerId, t.mid),
+  check('fgo_accounts_mid_valid', sql`length(trim(${t.mid})) > 0`)]);

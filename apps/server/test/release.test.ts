@@ -62,6 +62,7 @@ for (const driver of ['sqlite', 'postgres'] as const) {
         await legacy.executor.execute(sql`ALTER TABLE users DROP COLUMN last_login_at`);
         await legacy.executor.execute(sql`ALTER TABLE users DROP COLUMN last_refresh_at`);
         await legacy.executor.execute(sql`ALTER TABLE users DROP COLUMN last_checkin_at`);
+        await legacy.executor.execute(sql`DROP TABLE fgo_accounts`);
         await legacy.executor.execute(sql`DROP TABLE fgo_summons`);
         await legacy.executor.execute(sql`DROP TABLE fgo_gacha_counts`);
         await legacy.executor.execute(sql`DROP TABLE fgo_login_snapshots`);

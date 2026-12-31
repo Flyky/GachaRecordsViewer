@@ -8,7 +8,6 @@ const details: Record<string, string> = {
   records: '后续可按卡池查询召唤履历。登录 JSON 中的卡池次数会与逐抽记录分开显示。',
   analysis: '后续可按从者、概念礼装和召唤日期查看统计。',
   servants: '后续可查看御主持有的从者与养成进度。',
-  accounts: '后续将支持 B 站扫码授权。在线刷新可能使游戏掉线，操作前会再次确认。',
 };
 </script>
 

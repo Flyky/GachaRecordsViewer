@@ -3,11 +3,11 @@ import { ApiError } from '../auth/security.js';
 
 export class CredentialVault {
   private readonly key: Buffer;
-  constructor(masterKey: Buffer) {
+  constructor(masterKey: Buffer, private readonly scope: 'miyoushe' | 'fgo' = 'miyoushe') {
     if (masterKey.length !== 32) throw new Error('Invalid credential key');
-    this.key = createHmac('sha256', masterKey).update('miyoushe-credential-encryption-v1').digest();
+    this.key = createHmac('sha256', masterKey).update(`${scope}-credential-encryption-v1`).digest();
   }
-  private aad(owner: string, account: string, revision: string) { return Buffer.from(JSON.stringify(['miyoushe_bundle', 1, owner, account, revision])); }
+  private aad(owner: string, account: string, revision: string) { return Buffer.from(JSON.stringify([`${this.scope}_bundle`, 1, owner, account, revision])); }
   seal(value: unknown, owner: string, account: string, revision: string) {
     const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', this.key, iv);
     cipher.setAAD(this.aad(owner, account, revision));

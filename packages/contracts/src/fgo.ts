@@ -118,6 +118,15 @@ export interface FgoProfileSummary {
 }
 export interface FgoImportResult { id: string; updated: boolean; addedPools: number }
 
+export interface FgoAccount {
+  id: string; mid: string; authorizedAt: string; expiresAt: string | null; expired: boolean;
+}
+export interface FgoQrSession {
+  id: string; status: 'waiting' | 'scanned' | 'authorized' | 'expired' | 'cancelled';
+  expiresAt: string; mid?: string;
+}
+export interface FgoQrStart { session: FgoQrSession; image: string }
+
 export interface FgoOverview {
   login: { totalDays: number | null; streakDays: number | null };
   resources: {

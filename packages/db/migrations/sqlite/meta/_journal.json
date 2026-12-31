@@ -43,6 +43,13 @@
       "when": 1798641245038,
       "tag": "0005_fgo_archives",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798677247773,
+      "tag": "0006_fgo_accounts",
+      "breakpoints": true
     }
   ]
 }
