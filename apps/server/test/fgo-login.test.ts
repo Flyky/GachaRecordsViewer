@@ -99,6 +99,12 @@ it('merges only the signed-in user’s FGO data, backfills absent pools and expo
     const recordsUrl = url + 'profiles/' + id + '/records';
     expect((await app.inject(recordsUrl)).statusCode).toBe(401);
     expect((await app.inject({ url: recordsUrl, headers: b })).statusCode).toBe(404);
+    const analysisUrl = recordsUrl + '?analysis=1';
+    expect((await app.inject({ url: analysisUrl, headers: b })).statusCode).toBe(404);
+    const analysis = await app.inject({ url: analysisUrl, headers: a });
+    expect(analysis.json().pools[0].analysis).toMatchObject({ status: 'unknown', target: null, counter: null });
+    expect(analysis.body).not.toContain('userGacha');
+    expect(analysis.body).not.toContain(secret);
     const summon = { gachaId: '5004541', drawnAt: '2023-01-01T02:00:00Z', slot: 0, itemType: 'card', source: 'online' as const };
     await repo.insertSummons(owner, id, [
       { ...summon, historyId: '1:idx:9', itemId: '102' },

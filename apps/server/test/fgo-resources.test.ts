@@ -53,11 +53,11 @@ it('restricts FGO refresh to the admin and fixed public CN endpoints, with indep
     expect((await post('banners/refresh')).statusCode).toBe(502);
     expect((await post('dictionary/import', { sources: [...files].reverse() })).statusCode).toBe(400);
     expect((await post('banners/import', { sources: [JSON.stringify([banner, banner])] })).statusCode).toBe(400);
-    expect((await post('banners/import', { sources: [JSON.stringify([{ ...banner, name: '修正名称' }])] })).json())
+    expect((await post('banners/import', { sources: [JSON.stringify([{ ...banner, name: '修正名称', flags: ['pcMessage'] }])] })).json())
       .toMatchObject({ count: 2, retained: 1, source: 'manual' });
     expect((await post('dictionary/import', { sources: files })).json()).toMatchObject({ source: 'manual', count: 4 });
     const restored = await fgoResourceService(deployment.connection);
-    expect(restored.banners.get('5004541')).toMatchObject({ name: '修正名称', featuredSvtIds: [100, 404] });
+    expect(restored.banners.get('5004541')).toMatchObject({ name: '修正名称', featuredSvtIds: [100, 404], pcMessage: true });
     expect(restored.banners.get('30')).toBeDefined();
     expect(restored.dictionary.get('100')).toMatchObject({ name: '测试从者', rarity: 0 });
     expect(restored.dictionary.get('404')).toBeUndefined();

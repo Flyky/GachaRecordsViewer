@@ -8,6 +8,7 @@ export function isFgoServant(item: FgoItem) {
 export interface FgoBanner {
   id: number; name: string; type: string; openedAt: number; closedAt: number;
   pickupId: number; featuredSvtIds: number[];
+  pcMessage?: boolean;
 }
 
 function integer(value: unknown, minimum = 0): number {
@@ -54,6 +55,9 @@ export function parseFgoBanners(input: unknown): FgoBanner[] {
     // Some archived story pools have equal start and end times. Preserve their identity.
     if (closedAt < openedAt || closedAt > 253402300799 || !Array.isArray(row.featuredSvtIds)) throw new Error('Invalid banner');
     return { id: integer(row.id, 1), name: label(row.name), type: label(row.type, 64), openedAt, closedAt,
-      pickupId: integer(row.pickupId), featuredSvtIds: row.featuredSvtIds.map(id => integer(id, 1)) };
+      pickupId: integer(row.pickupId), featuredSvtIds: row.featuredSvtIds.map(id => integer(id, 1)),
+      // Older cached catalogs lack flags. Preserve their original shape and version.
+      ...(Array.isArray(row.flags) ? { pcMessage: row.flags.includes('pcMessage') }
+        : typeof row.pcMessage === 'boolean' ? { pcMessage: row.pcMessage } : {}) };
   });
 }

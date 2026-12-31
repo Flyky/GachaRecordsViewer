@@ -9,8 +9,9 @@ import { cardName, cnTime, kindNames } from '../fgoRecords.js';
 import { fgoCalendar, fgoSeries, groupFgoItems, summarizeFgo } from '../fgoAnalysis.js';
 import MonthlyChart from '../components/MonthlyChart.vue';
 import DailyCalendar from '../components/DailyCalendar.vue';
+import FgoLuck from '../components/FgoLuck.vue';
 
-const { profile, data, busy, error, rows, pools, poolOptions, load } = useFgoRecords();
+const { profile, data, busy, error, rows, pools, poolOptions, load } = useFgoRecords(true);
 const currentYear = () => Number(cnTime(Date.now() / 1000).slice(0, 4));
 const selected = ref<string[]>([]), year = ref(currentYear()), kind = ref<FgoRecordCard['kind']>('servant');
 const order = ref<'asc' | 'desc'>('desc');
@@ -117,6 +118,11 @@ watch(years, options => {
       </p>
     </section>
 
+    <FgoLuck
+      :rows="rows"
+      :pools="pools"
+      :selected="selected"
+    />
     <template v-if="stats.monthly.totals.total">
       <section
         class="surface analysis-section"

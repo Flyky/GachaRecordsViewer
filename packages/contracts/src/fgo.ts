@@ -112,9 +112,19 @@ export function prepareLogin(input: FgoLoginInput, friendPool?: (id: string) => 
 
 export const MAX_FGO_LOGIN_BYTES = 32 * 1024 * 1024;
 
+export interface FgoPoolAnalysis {
+  target: { id: string; name: string } | null;
+  status: 'single' | 'multiple' | 'unresolved' | 'noTarget' | 'special' | 'unknown';
+  shared: boolean;
+  rule: 'once' | 'repeat' | null;
+  counter: { misses: number; hits: number } | null;
+  uncertainOrder: boolean;
+}
+
 export interface FgoRecordPool {
   id: string; name: string | null; openedAt: number | null; closedAt: number | null;
   reported: number | null; recorded: number; observedAt: string | null;
+  analysis?: FgoPoolAnalysis;
 }
 export interface FgoRecordCard {
   id: string; name: string | null; rarity: number | null;

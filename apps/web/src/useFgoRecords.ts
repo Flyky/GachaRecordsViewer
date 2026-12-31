@@ -6,7 +6,7 @@ import { indexRecords, poolName } from './fgoRecords.js';
 
 // Both pages read the same local archive. Re-reading also resolves the latest
 // catalog entries, even if the profile's data version has not changed.
-export function useFgoRecords() {
+export function useFgoRecords(analysis = false) {
   const profile = fgo.currentProfile, data = shallowRef<FgoRecords | null>(null);
   const error = ref(''), busy = ref(false);
   const pools = computed(() => data.value?.pools ?? []);
@@ -18,7 +18,8 @@ export function useFgoRecords() {
     error.value = ''; busy.value = !!id;
     if (!id) return;
     try {
-      const result = await userRequest<FgoRecords>('/api/fgo/profiles/' + encodeURIComponent(id) + '/records', undefined, 60000);
+      const path = '/api/fgo/profiles/' + encodeURIComponent(id) + '/records';
+      const result = await userRequest<FgoRecords>(analysis ? path + '?analysis=1' : path, undefined, 60000);
       if (token === epoch) data.value = result;
     } catch (cause) {
       if (token === epoch) error.value = errorMessage(cause);
