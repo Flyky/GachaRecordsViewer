@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { DailyAnalysisResponse } from '@gacha/contracts';
-const props = defineProps<{ data: DailyAnalysisResponse }>();
+const props = defineProps<{ data: Pick<DailyAnalysisResponse, 'year' | 'days' | 'total' | 'maxDailyCount' | 'hasRecords'> }>();
 const container = ref<HTMLElement | null>(null), focusIndex = ref(0);
 const tooltip = ref<{ text: string; left: number; top: number } | null>(null);
 let activeCell: HTMLElement | null = null, activeText = '', frame: number | undefined;
@@ -111,10 +111,10 @@ onUnmounted(() => { hideTooltip(); globalThis.removeEventListener('scroll', repo
     v-if="!data.hasRecords"
     class="field-hint"
   >
-    该年份和卡池没有抽卡记录，全年日期均为 0 抽。
+    所选年份和卡池暂无已保存的抽卡明细。
   </p>
   <p class="field-hint">
-    悬停、点击或键盘聚焦单日查看日期和次数；方向键按日／周移动，窄屏可横向滚动日历。
+    悬停、点击或键盘聚焦单日查看日期和次数。方向键按日或周移动，窄屏可横向滚动日历。
   </p>
   <Teleport to="body">
     <div

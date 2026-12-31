@@ -5,7 +5,6 @@ import type { GamePage } from '../games.js';
 
 defineProps<{ page: GamePage }>();
 const details: Record<string, string> = {
-  analysis: '后续可按从者、概念礼装和召唤日期查看统计。',
   servants: '后续可查看御主持有的从者与养成进度。',
 };
 </script>

@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router';
 import type { DailyAnalysisResponse, ItemAnalysisResponse, LuckAnalysisResponse, MonthlyAnalysisResponse, RecordPool } from '@gacha/contracts';
 import { ApiError, errorMessage, userRequest } from '../auth.js';
 import { currentProfile, profilesLoading, profilesError, timezoneLabel } from '../profiles.js';
-import { consistentAnalysis, itemIssueLabel, type AnalysisBundle } from '../analysis.js';
+import { consistentAnalysis, itemIssueLabel, monthlySeries, type AnalysisBundle } from '../analysis.js';
 import { poolOptions } from '../records.js';
 import MonthlyChart from '../components/MonthlyChart.vue';
 import DailyCalendar from '../components/DailyCalendar.vue';
@@ -231,6 +231,8 @@ watch(() => [currentProfile.value?.id, currentProfile.value?.dataVersion] as con
           <MonthlyChart
             v-if="bundle.monthly.months.length"
             :data="bundle.monthly"
+            :monthly-series="monthlySeries"
+            :revision="[bundle.monthly.profileId, bundle.monthly.dataVersion, bundle.monthly.dictionaryVersion].join('/')"
           />
           <p
             v-else

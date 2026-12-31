@@ -1,25 +1,23 @@
 <script setup lang="ts">
-import { computed, onUnmounted, reactive, ref, shallowRef, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { NButton, NInput, NPagination, NSelect } from 'naive-ui';
-import { RECORD_PAGE_SIZES, type FgoRecordPool, type FgoRecords } from '@gacha/contracts';
-import { errorMessage, userRequest } from '../auth.js';
-import { fgo, fgoError, fgoLoading } from '../profiles.js';
+import { RECORD_PAGE_SIZES, type FgoRecordPool } from '@gacha/contracts';
+import { useFgoRecords } from '../useFgoRecords.js';
+import { fgoError, fgoLoading } from '../profiles.js';
 import { orderOptions } from '../records.js';
 import {
   cardName, cnTime, coverage, coverageNames, coverageSummary, emptyFilters,
-  filterDraws, indexRecords, kindNames, matches, poolName,
+  filterDraws, kindNames, matches, poolName,
 } from '../fgoRecords.js';
 
-const profile = fgo.currentProfile, data = shallowRef<FgoRecords | null>(null);
-const error = ref(''), busy = ref(false), tab = ref<'draws' | 'pools'>('draws');
+const { profile, data, busy, error, rows, pools, poolOptions, load } = useFgoRecords();
+const tab = ref<'draws' | 'pools'>('draws');
 const filters = reactive(emptyFilters());
 const poolFilters = reactive({ keyword: '', status: '', order: 'recent' });
 const drawPage = ref(1), poolPage = ref(1), size = ref(20);
 const panel = ref<HTMLElement | null>(null);
-const pools = computed(() => data.value?.pools ?? []);
 const counts = computed(() => coverageSummary(pools.value));
-const rows = computed(() => data.value ? indexRecords(data.value) : []);
 const invalidRange = computed(() => !!filters.to && filters.from > filters.to);
 const filtered = computed(() => filterDraws(rows.value, filters));
 const listed = computed(() => {
@@ -38,7 +36,6 @@ const start = computed(() => (page.value - 1) * size.value);
 const drawSlice = computed(() => filtered.value.slice(start.value, start.value + size.value));
 const poolSlice = computed(() => listed.value.slice(start.value, start.value + size.value));
 const fmt = (n: number | null) => n === null ? '—' : n.toLocaleString('zh-CN');
-const poolOptions = computed(() => pools.value.map(p => ({ value: p.id, label: p.name ? p.name + ' · ' + p.id : poolName(p) })));
 const options = (values: Record<string, string>) => Object.entries(values).map(([value, label]) => ({ value, label }));
 const kinds = options(kindNames), statuses = options({ '': '全部完整度', ...coverageNames });
 const poolOrder = options({ recent: '开池时间倒序', count: '累计次数最多', recorded: '明细最多', missing: '缺少明细最多' });
@@ -66,25 +63,12 @@ watch(filters, () => { drawPage.value = 1; });
 watch(poolFilters, () => { poolPage.value = 1; });
 watch(size, () => { drawPage.value = 1; poolPage.value = 1; });
 
-let epoch = 0;
-async function load(reset = false) {
-  const token = ++epoch, id = profile.value?.id;
-  error.value = ''; busy.value = !!id;
-  if (reset) { data.value = null; resetDraws(); resetPools(); }
-  if (!id) return;
-  try {
-    const result = await userRequest<FgoRecords>('/api/fgo/profiles/' + encodeURIComponent(id) + '/records', undefined, 60000);
-    if (token !== epoch) return;
-    if (!data.value) tab.value = result.draws.length ? 'draws' : 'pools';
-    data.value = result;
-    filters.pools = filters.pools.filter(value => result.pools.some(p => p.id === value));
-    drawPage.value = poolPage.value = 1;
-  } catch (cause) {
-    if (token === epoch) error.value = errorMessage(cause);
-  } finally { if (token === epoch) busy.value = false; }
-}
-watch([() => profile.value?.id, () => profile.value?.dataVersion], ([id], [old]) => load(!id || id !== old), { immediate: true });
-onUnmounted(() => { epoch++; });
+watch(data, (result, previous) => {
+  if (!result) { resetDraws(); resetPools(); return; }
+  if (!previous) tab.value = result.draws.length ? 'draws' : 'pools';
+  filters.pools = filters.pools.filter(value => result.pools.some(p => p.id === value));
+  drawPage.value = poolPage.value = 1;
+}, { flush: 'sync' });
 </script>
 
 <template>

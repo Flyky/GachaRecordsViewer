@@ -1,18 +1,21 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="K extends string">
 import { nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { init, use, type EChartsType } from 'echarts/core';
 import { LineChart } from 'echarts/charts';
 import { DataZoomComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
-import type { MonthlyAnalysisResponse } from '@gacha/contracts';
-import { monthlySeries } from '../analysis.js';
 
 use([LineChart, GridComponent, LegendComponent, TooltipComponent, DataZoomComponent, SVGRenderer]);
-const props = defineProps<{ data: MonthlyAnalysisResponse }>();
+const props = defineProps<{
+  data: { months: (Record<K, number> & { month: string })[]; totals: Record<K, number> };
+  monthlySeries: readonly { key: K; label: string; color: string }[];
+  revision?: string;
+}>();
 const host = ref<HTMLElement | null>(null), tableOpen = ref(false);
-const visible = reactive(Object.fromEntries(monthlySeries.map((series) => [series.key, true])));
+const visible = reactive(Object.fromEntries(props.monthlySeries.map((series) => [series.key, true])));
 let chart: EChartsType | undefined, observer: InstanceType<typeof globalThis.ResizeObserver> | undefined;
 function draw() {
+  const { monthlySeries } = props;
   chart?.setOption({ animation: false, color: monthlySeries.map((series) => series.color),
     textStyle: { fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif', color: '#78877c' },
     tooltip: { trigger: 'axis', confine: true, renderMode: 'richText' },
@@ -30,15 +33,13 @@ function resize() {
   if (!chart) { chart = init(host.value, undefined, { renderer: 'svg' }); draw(); }
   else chart.resize();
 }
-function toggle(event: Event, key: typeof monthlySeries[number]['key'], name: string) {
+function toggle(event: Event, key: K, name: string) {
   const checked = (event.target as HTMLInputElement).checked;
   visible[key] = checked;
   chart?.dispatchAction({ type: checked ? 'legendSelect' : 'legendUnSelect', name });
 }
-function reset() { for (const series of monthlySeries) visible[series.key] = true; draw(); }
-watch(() => props.data, (data, previous) => {
-  if (data.profileId !== previous.profileId || data.dataVersion !== previous.dataVersion) draw();
-});
+function reset() { for (const series of props.monthlySeries) visible[series.key] = true; draw(); }
+watch(() => props.revision ?? props.data, draw);
 onMounted(async () => {
   await nextTick(); resize();
   if (host.value) { observer = new globalThis.ResizeObserver(resize); observer.observe(host.value); }
@@ -75,10 +76,10 @@ onUnmounted(() => { observer?.disconnect(); chart?.dispose(); chart = undefined;
     ref="host"
     class="monthly-chart"
     role="img"
-    aria-label="年月祈愿折线图，包含五条可切换系列；可拖动底部滑块缩放，下方可查看完整数据表"
+    aria-label="年月统计折线图，可切换系列并拖动底部滑块缩放，下方可查看完整数据表"
   />
   <p class="field-hint">
-    点击图例切换系列；拖动底部滑块，或在图内滚轮／触屏缩放月份范围。
+    点击图例切换系列，拖动底部滑块或在图内缩放月份范围。
   </p>
   <details
     class="monthly-details"
