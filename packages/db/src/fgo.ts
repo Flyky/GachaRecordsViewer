@@ -110,6 +110,15 @@ export function fgoRepository(connection: DatabaseConnection, friendPool?: (id: 
       });
     },
     // History can be incomplete, or available before a counter. Never add the two.
+    async records(owner: string, id: string) {
+      const counts = await query<Pick<PoolRow, 'gacha_id' | 'num' | 'observed_at'>>(sql`
+        SELECT gacha_id,num,observed_at FROM fgo_gacha_counts WHERE owner_id=${owner} AND profile_id=${id}`);
+      const draws = await query<{
+        gacha_id: string; history_id: string; slot: number; drawn_at: string; item_id: string; source: FgoSummonInput['source'];
+      }>(sql`SELECT gacha_id,history_id,slot,drawn_at,item_id,source FROM fgo_summons
+        WHERE owner_id=${owner} AND profile_id=${id}`);
+      return { counts, draws };
+    },
     async pools(owner: string, id: string) {
       const rows = await query<PoolRow>(sql`WITH counts AS (
           SELECT gacha_id,num,ten_num,observed_at FROM fgo_gacha_counts WHERE owner_id=${owner} AND profile_id=${id}

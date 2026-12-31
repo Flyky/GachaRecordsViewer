@@ -6,6 +6,8 @@
 
 第一版功能与部署资料已整理。Debian 下的 Docker Compose 和原生 Node.js／systemd 操作见 [Debian 部署指南](docs/debian-deployment.md)；按最新安排，目标环境验证由用户稍后自行进行。
 
+[R38 FGO 召唤记录](docs/r38-fgo-records.md) 支持按卡池、日期、物品和星级查询明细，在历史卡池中查看记录完整度和跳转补查。
+
 ## Debian 部署入口
 
 [R37 FGO 手动刷新](docs/r37-fgo-sync.md) 在「FGO → 数据管理」中提供登录快照、召唤履历增量合并及任务历史。确认刷新可能使正在游戏的账号掉线。无需新增配置或数据库迁移。

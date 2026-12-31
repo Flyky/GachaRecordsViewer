@@ -112,6 +112,20 @@ export function prepareLogin(input: FgoLoginInput, friendPool?: (id: string) => 
 
 export const MAX_FGO_LOGIN_BYTES = 32 * 1024 * 1024;
 
+export interface FgoRecordPool {
+  id: string; name: string | null; openedAt: number | null; closedAt: number | null;
+  reported: number | null; recorded: number; observedAt: string | null;
+}
+export interface FgoRecordCard {
+  id: string; name: string | null; rarity: number | null;
+  kind: 'servant' | 'equip' | 'other' | 'unknown';
+}
+export interface FgoRecords {
+  pools: FgoRecordPool[];
+  cards: FgoRecordCard[];
+  draws: { gachaId: string; itemId: string; drawnAt: string; source: 'file' | 'online' }[];
+}
+
 export type FgoServer = 'android' | 'ios';
 export interface FgoSyncJob {
   id: string; mid: string; server: FgoServer; startedAt: string; finishedAt: string | null;

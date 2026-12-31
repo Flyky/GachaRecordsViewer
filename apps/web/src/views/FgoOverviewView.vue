@@ -141,7 +141,15 @@ function identified(count: number) {
     </section>
     <div class="details">
       <section class="surface panel">
-        <h2>召唤概况</h2>
+        <div class="list-heading">
+          <h2>召唤概况</h2>
+          <RouterLink
+            class="records-link"
+            to="/fgo/records"
+          >
+            查看召唤记录 →
+          </RouterLink>
+        </div>
         <dl class="totals">
           <div><dt>累计召唤</dt><dd>{{ format(summons.reported) }} <small>抽</small></dd></div>
           <div><dt>卡池计数</dt><dd>{{ format(summons.pools) }} <small>池</small></dd></div>
@@ -262,6 +270,8 @@ small { font-weight: 400; }
 .details { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 20px; margin-top: 20px; }
 .panel { min-width: 0; padding: 26px 30px; }
 .panel h2 { font-size: 18px; }
+.records-link { color: #2d5c7e; font-size: 13px; }
+.records-link:hover { text-decoration: underline; }
 .panel h3 { font-size: 14px; padding-top: 20px; border-top: 1px solid #e8eee9; margin: 22px 0 12px; }
 .totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 18px 0 12px; }
 .totals dd { color: #2d5c7e; }

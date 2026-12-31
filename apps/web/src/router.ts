@@ -22,7 +22,8 @@ export const router = createRouter({
       { path: 'fgo', component: () => import('./views/FgoOverviewView.vue') },
       { path: 'fgo/data', component: () => import('./views/FgoDataView.vue') },
       { path: 'fgo/accounts', component: () => import('./views/FgoAccountsView.vue') },
-      ...pages.fgo.filter(page => !['settings', 'overview', 'data', 'accounts'].includes(page.section)).map(page => ({
+      { path: 'fgo/records', component: () => import('./views/FgoRecordsView.vue') },
+      ...pages.fgo.filter(page => !['settings', 'overview', 'data', 'accounts', 'records'].includes(page.section)).map(page => ({
         path: page.path, component: () => import('./views/FgoView.vue'), props: { page },
       })),
     ] },

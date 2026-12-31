@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { NButton, NInput, NModal, NSelect } from 'naive-ui';
 import type { FgoAccount, FgoServer, FgoSyncJob } from '@gacha/contracts';
 import { errorMessage, userRequest } from '../auth.js';
 import { refreshFgoProfiles } from '../profiles.js';
 
 const accounts = shallowRef<FgoAccount[]>([]), jobs = shallowRef<FgoSyncJob[]>([]);
-const accountId = ref<string | null>(null), server = ref<FgoServer>('android'), pool = ref('');
+const poolId = useRoute().query.poolId;
+const suggested = typeof poolId === 'string' && /^[1-9]\d{0,9}$/.test(poolId) ? poolId : '';
+const accountId = ref<string | null>(null), server = ref<FgoServer>('android');
+const pool = ref(suggested);
 const confirming = ref(false), loading = ref(true), submitting = ref(false), error = ref('');
 const latest = computed(() => jobs.value[0]);
 const running = computed(() => latest.value?.state === 'running');
@@ -114,6 +117,7 @@ onUnmounted(() => { active = false; globalThis.clearTimeout(timer); });
     </p>
     <details
       v-if="selected"
+      :open="!!suggested"
       class="advanced"
     >
       <summary>按卡池 ID 补查{{ pool ? ' · ' + pool : '' }}</summary>

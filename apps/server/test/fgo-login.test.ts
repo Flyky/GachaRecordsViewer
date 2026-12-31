@@ -41,6 +41,10 @@ it('merges only the signed-in user’s FGO data, backfills absent pools and expo
   const dir = await temporaryDirectory(), origin = 'https://viewer.example.test';
   const deployment = await initializeDeployment({ dataDirectory: dir.directory, env: {} });
   const resources = await fgoResourceService(deployment.connection);
+  await resources.dictionary.refresh([JSON.stringify([
+    { id: 101, type: 'normal', name: '从者甲', rarity: 5, collectionNo: 1 },
+    { id: 102, type: 'servantEquip', name: '礼装乙', rarity: 3, collectionNo: 2 },
+  ]), JSON.stringify([{ id: 103, name: '纹章', rarity: 2, collectionNo: 1 }])]);
   await resources.banners.refresh([JSON.stringify([{ id: 25, name: '友情点召唤', type: 'friendPoint', openedAt: 1, closedAt: 2,
     pickupId: 0, featuredSvtIds: [] }])]);
   const app = await buildApp({ database: deployment.connection, auth: {
@@ -92,6 +96,35 @@ it('merges only the signed-in user’s FGO data, backfills absent pools and expo
     });
     expect(overview.body).not.toContain('userSvt');
     expect(overview.body).not.toContain(secret);
+    const recordsUrl = url + 'profiles/' + id + '/records';
+    expect((await app.inject(recordsUrl)).statusCode).toBe(401);
+    expect((await app.inject({ url: recordsUrl, headers: b })).statusCode).toBe(404);
+    const summon = { gachaId: '5004541', drawnAt: '2023-01-01T02:00:00Z', slot: 0, itemType: 'card', source: 'online' as const };
+    await repo.insertSummons(owner, id, [
+      { ...summon, historyId: '1:idx:9', itemId: '102' },
+      { ...summon, historyId: '1:idx:10', itemId: '101' },
+      { ...summon, historyId: '1:idx:10', itemId: '101', slot: 1 },
+      { ...summon, historyId: '1:idx:11', itemId: '103', gachaId: '25' },
+      { ...summon, historyId: 'old', itemId: '999', gachaId: '555', drawnAt: '2022-12-30' },
+    ]);
+    const records = await app.inject({ url: recordsUrl, headers: a });
+    expect(records.headers['cache-control']).toBe('no-store');
+    expect(records.json()).toMatchObject({
+      pools: [
+        { id: '5004541', reported: 521, recorded: 3, name: null },
+        { id: '9000', reported: 14, recorded: 0 },
+        { id: '555', reported: null, recorded: 1 },
+      ],
+      cards: [
+        { id: '101', name: '从者甲', kind: 'servant', rarity: 5 },
+        { id: '102', name: '礼装乙', kind: 'equip', rarity: 3 },
+        { id: '999', name: null, kind: 'unknown', rarity: null },
+      ],
+      draws: [{ itemId: '101' }, { itemId: '101' }, { itemId: '102' }, { itemId: '999' }],
+    });
+    expect(records.body).not.toContain('idx:');
+    expect(records.body).not.toContain(secret);
+    expect(records.body).not.toContain('userGame');
     expect((await app.inject({ url: url + 'profiles', headers: b })).json().profiles).toEqual([]);
     expect((await app.inject({ url: download, headers: b })).statusCode).toBe(404);
     const result = await app.inject({ url: download, headers: a });

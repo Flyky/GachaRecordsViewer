@@ -2,6 +2,9 @@
 export interface FgoItem {
   id: number; name: string; type: string; collectionNo: number; rarity: number; className: string | null;
 }
+export function isFgoServant(item: FgoItem) {
+  return item.collectionNo > 0 && ['normal', 'heroine', 'enemyCollectionDetail'].includes(item.type);
+}
 export interface FgoBanner {
   id: number; name: string; type: string; openedAt: number; closedAt: number;
   pickupId: number; featuredSvtIds: number[];

@@ -126,6 +126,7 @@ export function errorMessage(error: unknown) {
     FGO_INVALID_TIME: '登录时间无效或晚于服务器时间，请检查文件与服务器时钟。',
     FGO_MASTER_MISMATCH: '文件包含不同御主的数据，无法合并。',
     FGO_SNAPSHOT_MISSING: '找不到该御主的登录快照，请刷新档案后重试。',
+    PROFILE_NOT_FOUND: '档案不存在或不可访问，请刷新档案列表。',
     FGO_ACCOUNT_MISSING: '未找到这份授权，请重新读取账号列表。',
     FGO_ACCOUNT_EXISTS: '此 B 站账号已保存，请关闭弹窗后使用“重新授权”。',
     FGO_ACCOUNT_MISMATCH: '扫码账号与原账号不同，原授权保持不变。',

@@ -1,5 +1,5 @@
 import { isFgoFriendPool, type FgoLoginInput, type FgoOverview } from '@gacha/contracts';
-import type { FgoBanner, FgoItem } from './fgo-catalog.js';
+import { isFgoServant, type FgoBanner, type FgoItem } from './fgo-catalog.js';
 
 type Cache = FgoLoginInput['cache'];
 type Pool = { gacha_id: string; num: number | null; recorded: number };
@@ -25,7 +25,7 @@ function inventory(cache: Cache, lookup: (id: string) => FgoItem | undefined): F
     if (!card) { unidentified++; continue; }
     if (card.collectionNo <= 0) continue;
     if (card.type === 'servantEquip') equips.add(card.collectionNo);
-    else if (['normal', 'heroine', 'enemyCollectionDetail'].includes(card.type)) {
+    else if (isFgoServant(card)) {
       servants.add(card.collectionNo);
       if (card.rarity === 5) fiveStars.add(card.collectionNo);
     }
