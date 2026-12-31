@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
-import { legacyPaths, loginDestination, pages, savedGame } from './games.js';
+import { legacyPaths, loginDestination, savedGame } from './games.js';
 import WorkspaceView from './views/WorkspaceView.vue';
 import { refreshUser, userSession } from './auth.js';
 import { basePath } from './base.js';
@@ -24,9 +24,7 @@ export const router = createRouter({
       { path: 'fgo/accounts', component: () => import('./views/FgoAccountsView.vue') },
       { path: 'fgo/records', component: () => import('./views/FgoRecordsView.vue') },
       { path: 'fgo/analysis', component: () => import('./views/FgoAnalysisView.vue') },
-      ...pages.fgo.filter(page => !['settings', 'overview', 'data', 'accounts', 'records', 'analysis'].includes(page.section)).map(page => ({
-        path: page.path, component: () => import('./views/FgoView.vue'), props: { page },
-      })),
+      { path: 'fgo/servants', component: () => import('./views/FgoServantsView.vue') },
     ] },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

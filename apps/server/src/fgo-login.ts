@@ -5,6 +5,7 @@ import type { AuthOptions } from './auth/routes.js';
 import { ApiError } from './auth/security.js';
 import { fgoOverview } from './fgo-overview.js';
 import { fgoRecords } from './fgo-records.js';
+import { fgoServants } from './fgo-servants.js';
 import type { fgoResourceService } from './fgo-resources.js';
 
 export function registerFgoLogin(app: FastifyInstance, auth: AuthOptions, resources: Awaited<ReturnType<typeof fgoResourceService>>) {
@@ -34,6 +35,12 @@ export function registerFgoLogin(app: FastifyInstance, auth: AuthOptions, resour
     if (!snapshot) throw new ApiError(404, 'FGO_SNAPSHOT_MISSING');
     reply.header('Cache-Control', 'no-store');
     return fgoOverview(snapshot.cache, await repo.pools(owner, id), resources);
+  });
+  app.get<{ Params: { id: string } }>('/api/fgo/profiles/:id/servants', { onRequest: app.authenticateUser }, async (request, reply) => {
+    const snapshot = await repo.snapshot(request.principal!.user!.id, request.params.id);
+    if (!snapshot) throw new ApiError(404, 'FGO_SNAPSHOT_MISSING');
+    reply.header('Cache-Control', 'no-store');
+    return fgoServants(snapshot, resources.dictionary);
   });
   app.get<{ Params: { id: string }; Querystring: { analysis?: string } }>('/api/fgo/profiles/:id/records', { onRequest: app.authenticateUser }, async (request, reply) => {
     const owner = request.principal!.user!.id, id = request.params.id;

@@ -84,6 +84,14 @@ it('merges only the signed-in user’s FGO data, backfills absent pools and expo
     const summary = (await app.inject({ url: url + 'profiles', headers: a })).json();
     expect(summary).toMatchObject({ profiles: [{ masterId: master, friendCode: '000123456', poolCount: 2 }], friendPoolIds: ['25'] });
     const overviewUrl = url + 'profiles/' + id + '/overview';
+    const servantsUrl = url + 'profiles/' + id + '/servants';
+    expect((await app.inject(servantsUrl)).statusCode).toBe(401);
+    expect((await app.inject({ url: servantsUrl, headers: b })).statusCode).toBe(404);
+    const servants = await app.inject({ url: servantsUrl, headers: a });
+    expect(servants.headers['cache-control']).toBe('no-store');
+    expect(servants.json()).toMatchObject({ entries: [{ no: 1, obtained: false }], unidentifiedCards: 1 });
+    expect(servants.body).not.toContain(secret);
+    expect(servants.body).not.toContain('userSvt');
     expect((await app.inject(overviewUrl)).statusCode).toBe(401);
     expect((await app.inject({ url: overviewUrl, headers: b })).statusCode).toBe(404);
     const overview = await app.inject({ url: overviewUrl, headers: a });

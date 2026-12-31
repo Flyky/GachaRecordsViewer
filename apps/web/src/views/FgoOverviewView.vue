@@ -190,7 +190,15 @@ function identified(count: number) {
         </p>
       </section>
       <section class="surface panel">
-        <h2>持有卡片</h2>
+        <div class="list-heading">
+          <h2>持有卡片</h2>
+          <RouterLink
+            class="records-link"
+            to="/fgo/servants"
+          >
+            从者图鉴 →
+          </RouterLink>
+        </div>
         <p class="note">
           背包和保管室合计 {{ format(inventory.cards) }} 张，包含强化素材。下方按图鉴编号去重。
         </p>

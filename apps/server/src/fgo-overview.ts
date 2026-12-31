@@ -1,27 +1,16 @@
 import { isFgoFriendPool, type FgoLoginInput, type FgoOverview } from '@gacha/contracts';
 import { isFgoServant, type FgoBanner, type FgoItem } from './fgo-catalog.js';
+import { amount, ownedCards } from './fgo-servants.js';
 
 type Cache = FgoLoginInput['cache'];
 type Pool = { gacha_id: string; num: number | null; recorded: number };
 
-function amount(value: unknown) {
-  if (typeof value === 'string' && /^\d+$/.test(value)) value = Number(value);
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
-}
-
 function inventory(cache: Cache, lookup: (id: string) => FgoItem | undefined): FgoOverview['inventory'] {
-  // Multiple copies can share a svtId. Use instance IDs to count cards,
-  // then collection numbers to count distinct servants and craft essences.
-  const cards = new Map<string, string>();
-  for (const source of [cache.replaced, cache.updated]) {
-    for (const row of [...source?.userSvt ?? [], ...source?.userSvtStorage ?? []]) {
-      if (row.id != null && row.svtId != null) cards.set(String(row.id), String(row.svtId));
-    }
-  }
+  const cards = ownedCards(cache);
   const servants = new Set<number>(), fiveStars = new Set<number>(), equips = new Set<number>();
   let unidentified = 0;
-  for (const id of cards.values()) {
-    const card = lookup(id);
+  for (const { row } of cards.values()) {
+    const card = lookup(String(row.svtId));
     if (!card) { unidentified++; continue; }
     if (card.collectionNo <= 0) continue;
     if (card.type === 'servantEquip') equips.add(card.collectionNo);

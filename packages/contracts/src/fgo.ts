@@ -162,6 +162,25 @@ export interface FgoQrSession {
 }
 export interface FgoQrStart { session: FgoQrSession; image: string }
 
+export interface FgoServantCopy {
+  storage: boolean; grand: boolean; locked: boolean | null;
+  level: number | null; ascension: number | null; np: number | null;
+  hp: number | null; atk: number | null;
+  skills: (number | null)[];
+  append: { unlocked: boolean; level: number | null }[];
+}
+
+export interface FgoServant {
+  no: number; ids: string[]; name: string; className: string | null; rarity: number;
+  obtained: boolean; bond: number | null; bondPoints: number | null; coins: number | null;
+  highestLevel: number | null; costumes: number | null; firstObtained: number | null;
+  copies: FgoServantCopy[];
+}
+
+export interface FgoServantArchive {
+  capturedAt: string; entries: FgoServant[]; unidentifiedCards: number;
+}
+
 export interface FgoOverview {
   login: { totalDays: number | null; streakDays: number | null };
   resources: {
