@@ -118,6 +118,21 @@ export interface FgoProfileSummary {
 }
 export interface FgoImportResult { id: string; updated: boolean; addedPools: number }
 
+export interface FgoOverview {
+  login: { totalDays: number | null; streakDays: number | null };
+  resources: {
+    freeStone: number | null; paidStone: number | null; fragments: number | null;
+    tickets: number | null; qp: number | null; mana: number | null; rarePrisms: number | null;
+  };
+  inventory: {
+    cards: number; servants: number; fiveStarServants: number; equips: number; unidentified: number;
+  };
+  summons: {
+    pools: number; reported: number | null; recorded: number; unnamed: number;
+    top: { id: string; name: string | null; count: number }[];
+  };
+}
+
 // CN friend-point banners present in the public catalog at release.
 // Servers also consult the current catalog for later additions.
 export function isFgoFriendPool(id: string) {

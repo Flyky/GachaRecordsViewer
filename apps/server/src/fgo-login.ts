@@ -3,6 +3,7 @@ import { fgoRepository } from '@gacha/db';
 import type { FastifyInstance } from 'fastify';
 import type { AuthOptions } from './auth/routes.js';
 import { ApiError } from './auth/security.js';
+import { fgoOverview } from './fgo-overview.js';
 import type { fgoResourceService } from './fgo-resources.js';
 
 export function registerFgoLogin(app: FastifyInstance, auth: AuthOptions, resources: Awaited<ReturnType<typeof fgoResourceService>>) {
@@ -25,6 +26,13 @@ export function registerFgoLogin(app: FastifyInstance, auth: AuthOptions, resour
       throw new ApiError(400, ['FGO_INVALID_TIME', 'FGO_MASTER_MISMATCH'].includes(reason) ? reason : 'FGO_INVALID_LOGIN');
     }
     return repo.saveLogin(request.principal!.user!.id, { source: 'file', cache: decoded.cache, capturedAt: decoded.capturedAt });
+  });
+  app.get<{ Params: { id: string } }>('/api/fgo/profiles/:id/overview', { onRequest: app.authenticateUser }, async (request, reply) => {
+    const owner = request.principal!.user!.id, id = request.params.id;
+    const snapshot = await repo.snapshot(owner, id);
+    if (!snapshot) throw new ApiError(404, 'FGO_SNAPSHOT_MISSING');
+    reply.header('Cache-Control', 'no-store');
+    return fgoOverview(snapshot.cache, await repo.pools(owner, id), resources);
   });
   app.get<{ Params: { id: string } }>('/api/fgo/profiles/:id/login', { onRequest: app.authenticateUser }, async (request, reply) => {
     const snapshot = await repo.snapshot(request.principal!.user!.id, request.params.id);

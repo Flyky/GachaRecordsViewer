@@ -79,6 +79,19 @@ it('merges only the signed-in user’s FGO data, backfills absent pools and expo
     expect(JSON.stringify(await repo.snapshot(owner, id))).not.toContain(secret);
     const summary = (await app.inject({ url: url + 'profiles', headers: a })).json();
     expect(summary).toMatchObject({ profiles: [{ masterId: master, friendCode: '000123456', poolCount: 2 }], friendPoolIds: ['25'] });
+    const overviewUrl = url + 'profiles/' + id + '/overview';
+    expect((await app.inject(overviewUrl)).statusCode).toBe(401);
+    expect((await app.inject({ url: overviewUrl, headers: b })).statusCode).toBe(404);
+    const overview = await app.inject({ url: overviewUrl, headers: a });
+    expect(overview.headers['cache-control']).toBe('no-store');
+    expect(overview.json()).toMatchObject({
+      login: { totalDays: null, streakDays: null },
+      inventory: { cards: 1, unidentified: 1 },
+      summons: { pools: 2, reported: 535, recorded: 0, unnamed: 2,
+        top: [{ id: '5004541', name: null, count: 521 }, { id: '9000', name: null, count: 14 }] },
+    });
+    expect(overview.body).not.toContain('userSvt');
+    expect(overview.body).not.toContain(secret);
     expect((await app.inject({ url: url + 'profiles', headers: b })).json().profiles).toEqual([]);
     expect((await app.inject({ url: download, headers: b })).statusCode).toBe(404);
     const result = await app.inject({ url: download, headers: a });

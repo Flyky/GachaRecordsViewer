@@ -2,7 +2,7 @@
 
 抽卡记录管理与分析 Web App，[GenshinGachaRecords](https://github.com/Flyky/GenshinGachaRecords) 的重写版本。
 
-[R31 游戏切换](docs/r31-games.md) 已接入原神与 FGO 国服导航。FGO 已支持[登录 JSON 导入、档案合并和导出](docs/r34-fgo-login.md)。管理员可在「资源数据 → FGO 国服」[刷新物品字典和历史卡池](docs/r33-fgo-resources.md)。
+[R31 游戏切换](docs/r31-games.md) 已接入原神与 FGO 国服导航。FGO 已支持[登录 JSON 导入、档案合并和导出](docs/r34-fgo-login.md)以及[御主档案概览](docs/r35-fgo-overview.md)。管理员可在「资源数据 → FGO 国服」[刷新物品字典和历史卡池](docs/r33-fgo-resources.md)。
 
 第一版功能与部署资料已整理。Debian 下的 Docker Compose 和原生 Node.js／systemd 操作见 [Debian 部署指南](docs/debian-deployment.md)；按最新安排，目标环境验证由用户稍后自行进行。
 
